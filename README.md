@@ -6,6 +6,33 @@ EzySpeechTranslate is a two-server web system for live speech transcription and 
 
 It solves a practical gap: one operator can speak and correct text in real time, while many viewers follow in their own language with optional text-to-speech playback.
 
+### The four surfaces
+
+**The listener**, at `/` — what a visitor opens on their own phone. One
+reading language sets both the translation and the interface; the words the
+speaker actually said stay underneath, quieter.
+
+![The listener, reading in Cantonese with the English underneath](docs/images/listener.png)
+
+**Scripture** is looked up rather than translated. A verse that was read — by
+reference, or recognised from its wording alone — is shown from a Bible in the
+reader's own language, marked with which translation it came from, so it
+arrives in the words that congregation knows.
+
+![A passage shown from CUV with the NLT underneath](docs/images/listener-scripture.png)
+
+**The projection screen**, at `/projection` — the screen at the front of the
+room. The line being said now, the two before it, one language, no scrolling.
+
+![The projection screen in a dark room](docs/images/projection.png)
+
+**The console**, on the admin server — where the service is run from: the
+transcript as it arrives, with correction, reordering, selection and export.
+
+![The console's transcript table](docs/images/console.png)
+
+---
+
 Core features implemented in code:
 - Live admin speech capture in browser (Web Speech API)
 - Real-time interim and final transcript broadcast over Socket.IO
