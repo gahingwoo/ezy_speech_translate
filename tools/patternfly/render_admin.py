@@ -218,10 +218,22 @@ def tab_panel(key, body):
 ''' % (key, key, body)
 
 
+def full_only(html):
+    """Markup the demo edition leaves out: what would say, change or take
+    away text of its own (the server refuses those in the demo as well).
+    For values put into a template, so written with single percent signs."""
+    return "{% if edition != 'demo' %}" + html + "{% endif %}"
+
+
+# Settings tabs the demo edition leaves out.
+DEMO_LEAVES_OUT = ("announcement",)
+
+
 def tab_list():
     items = []
     for i, (key, title, i18n) in enumerate(SETTINGS_TABS):
-        items.append(
+        add = (lambda html: items.append(full_only(html))) if key in DEMO_LEAVES_OUT else items.append
+        add(
             '      <li class="pf-v6-c-tabs__item%s" id="settings-tabitem-%s">\n'
             '        <button class="pf-v6-c-tabs__link" type="button" role="tab"\n'
             '                id="settings-tab-%s" aria-controls="settings-%s"\n'
@@ -243,7 +255,8 @@ def settings_modal(panels):
     sidebar of seven unrelated groups beside the transcript."""
     body = [tab_list()]
     for key, _title, _i18n in SETTINGS_TABS:
-        body.append(tab_panel(key, panels[key]))
+        panel = tab_panel(key, panels[key])
+        body.append(full_only(panel) if key in DEMO_LEAVES_OUT else panel)
     return '''  <div class="pf-v6-c-backdrop app-modal" id="settingsModal"
        onclick="hideSettings(event)">
     <div class="pf-v6-c-modal-box pf-m-lg" role="dialog" aria-modal="true"
@@ -495,13 +508,13 @@ def actions_section():
         </div>
       </div>
 ''' % (
-        button("Add", "addNewItem()", "plus", "primary", i18n="add"),
-        button("Edit", "editSelected()", "edit", "secondary", i18n="edit"),
-        button("Delete", "deleteSelected()", "trash", "danger", i18n="delete"),
+        full_only(button("Add", "addNewItem()", "plus", "primary", i18n="add")),
+        full_only(button("Edit", "editSelected()", "edit", "secondary", i18n="edit")),
+        full_only(button("Delete", "deleteSelected()", "trash", "danger", i18n="delete")),
         button("Clear All", "clearHistory()", "times", "secondary", i18n="clearAll"),
         button("Export", "exportData()", "download", "secondary", i18n="export"),
-        button("Import", "document.getElementById('importFileInput').click()",
-               "upload", "secondary", i18n="import"),
+        full_only(button("Import", "document.getElementById('importFileInput').click()",
+                         "upload", "secondary", i18n="import")),
     )
     return section("Actions", body, "actions")
 
@@ -1090,8 +1103,8 @@ def console_actions():
             '                      <div class="pf-v6-c-action-list__group">\n%s\n%s\n'
             '                      </div>\n'
             '                    </div>\n'
-            % (button("Add a line", "addNewItem()", "plus", "secondary",
-                      i18n="addLine", indent=24),
+            % (full_only(button("Add a line", "addNewItem()", "plus", "secondary",
+                                i18n="addLine", indent=24)),
                button("Export", "exportData()", "download", "secondary",
                       i18n="export", indent=24)))
 
@@ -1166,9 +1179,9 @@ def whole_service_section():
             '        </div>\n'
             '        <input type="file" id="importFileInput" accept=".json" hidden\n'
             '               onchange="handleImportFile(event)">\n'
-            % (button("Import a transcript",
-                      "document.getElementById('importFileInput').click()",
-                      "upload", "secondary", i18n="import", indent=12),
+            % (full_only(button("Import a transcript",
+                                "document.getElementById('importFileInput').click()",
+                                "upload", "secondary", i18n="import", indent=12)),
                button("Clear this service", "clearHistory()", "trash",
                       "danger pf-m-secondary", i18n="clearAll", indent=12)))
     return body
@@ -1671,8 +1684,8 @@ def build():
                               "secondary", i18n="exportSelected", indent=26),
         # Outlined, not filled: nothing on this card should be the
         # only solid button, least of all the one that destroys.
-        "bulk_delete": button("Delete", "deleteSelected()", "trash",
-                              "danger pf-m-secondary", i18n="delete", indent=26),
+        "bulk_delete": full_only(button("Delete", "deleteSelected()", "trash",
+                                        "danger pf-m-secondary", i18n="delete", indent=26)),
         "actions": console_actions(),
         "stats": session_stats(),
         "preflight": button("Check before starting", "runPreflight()", "check-circle",

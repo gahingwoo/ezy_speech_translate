@@ -94,4 +94,6 @@ def accepts(text: str, final: bool) -> bool:
         return False
     if final:
         return said in _sources()
-    return any(line.startswith(said) for line in _sources())
+    # While a line is being said it shows whole words only, so a half-line
+    # cannot be cut where it means something else ("God lo" of "God loves").
+    return any(line == said or line.startswith(said + ' ') for line in _sources())

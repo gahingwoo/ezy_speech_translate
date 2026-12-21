@@ -112,7 +112,9 @@ from app.core.config import get_config, config_loader, ensure_runtime_secret  # 
 # ──────────────────────────────────────────
 # Security Configuration
 # ──────────────────────────────────────────
-AUTH_ENABLED = get_config("authentication", "enabled", default=True)
+# The demo always asks for its password: its settings cannot turn that off.
+from app.core import edition as _edition_for_auth  # noqa: E402
+AUTH_ENABLED = _edition_for_auth.DEMO or get_config("authentication", "enabled", default=True)
 ADMIN_USERNAME = get_config("authentication", "admin_username", default="admin")
 # A PBKDF2 verifier, never the password: see secure_loader.py. There is no
 # default; with none set, nobody signs in.

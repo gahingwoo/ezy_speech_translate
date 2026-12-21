@@ -327,16 +327,24 @@ def extract(tarball, into):
 # ── preparing a release to run ───────────────────────────────────────────────
 
 def _is_demo_source(source):
-    """Whether a package (or a directory of code) is the demo edition's."""
+    """Whether a package (or a directory of code) is the demo edition's: an
+    EDITION file at its top that says demo, as app/core/edition.py reads it."""
     source = Path(source)
     if source.is_dir():
-        return (source / 'EDITION').exists()
+        try:
+            return (source / 'EDITION').read_text(encoding='utf-8').strip().lower() == 'demo'
+        except OSError:
+            return False
     try:
         with tarfile.open(source) as tar:
-            return any(n.split('/')[-1] == 'EDITION' and n.strip('./').count('/') <= 1
-                       for n in tar.getnames())
+            for m in tar.getmembers():
+                if m.isfile() and m.name.split('/')[-1] == 'EDITION' \
+                        and m.name.strip('./').count('/') <= 1:
+                    f = tar.extractfile(m)
+                    return bool(f) and f.read(64).decode('utf-8', 'replace').strip().lower() == 'demo'
     except (OSError, tarfile.TarError):
-        return False
+        pass
+    return False
 
 
 def stage_release(conf, source, version):
@@ -347,7 +355,7 @@ def stage_release(conf, source, version):
     # Kept when it is ready and of the same edition: the demo's package and
     # EzySpeech's carry the same version.
     if final.exists() and (final / '.ready').exists() \
-            and (final / 'EDITION').exists() == _is_demo_source(source):
+            and _is_demo_source(final) == _is_demo_source(source):
         return final
     work = home / 'releases' / f'{version}.new'
     shutil.rmtree(work, ignore_errors=True)

@@ -17,6 +17,8 @@ FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
 details.
 """
 
+import re
+
 from app.user.core import *  # noqa: F401,F403  (one namespace, split by subject)
 from app import demo  # noqa: E402
 from app.core import edition  # noqa: E402
@@ -209,7 +211,7 @@ def handle_admin_connect(data):
     token = data.get('token')
     requested_room = normalize_room_id(data.get('room'))
 
-    if not get_config('authentication', 'enabled', default=True):
+    if not auth_enabled():
         set_admin_session(request.sid, 'admin', requested_room)
         from flask_socketio import join_room
         join_room('admins')
@@ -307,7 +309,10 @@ def handle_new_transcription(data):
         if not demo.accepts(raw_text, bool(is_final)):
             emit('error', {'message': 'The demo edition says only its own lines', 'code': 'demo_only'})
             return
-        data = dict(data, translated=None, language=demo.SOURCE)
+        data = dict(data, translated=None, language=demo.SOURCE,
+                    confidence=None)
+        if temp_id is not None and not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', str(temp_id)):
+            temp_id = None
     room_id = _admin_room(request.sid)
 
     if not is_final:
@@ -526,6 +531,10 @@ def handle_delete_items(data):
         emit('error', {'message': 'Invalid data'})
         return
 
+    if edition.DEMO:                     # the demo's lines stay as said
+        emit('error', {'message': 'Not in the demo edition', 'code': 'demo_only'})
+        return
+
     item_ids = data.get('ids', [])
     if not isinstance(item_ids, list):
         emit('error', {'message': 'Invalid IDs format'})
@@ -560,6 +569,9 @@ def handle_send_announcement(data):
     """
     if not is_admin(request.sid):
         emit('error', {'message': 'Unauthorized'})
+        return
+    if edition.DEMO:                     # an announcement is text of its own
+        emit('error', {'message': 'Not in the demo edition', 'code': 'demo_only'})
         return
 
     if not data or not isinstance(data, dict):

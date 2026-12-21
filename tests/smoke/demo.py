@@ -139,6 +139,33 @@ def main():
         fail(f'the transcript in Korean: {page.status_code}, line {"found" if korean[i] in page.text else "missing"}')
     ok('the transcript is in the Korean written for it')
 
+    # Nothing else the console could say or change: an announcement, taking
+    # lines away, the settings (sign-in among them), rooms, the glossary,
+    # deleting a service.
+    for event, data in (('send_announcement', {'text': own, 'duration': 0}),
+                        ('delete_items', {'ids': [1]})):
+        console.emit(event, data)
+        refused = wait_for(said['error'], f'a refusal of {event}')
+        if refused.get('code') != 'demo_only':
+            fail(f'{event} answered {refused}')
+    auth = {'Authorization': 'Bearer ' + token}
+    for method, path, body in (
+            ('POST', '/api/config/fields', {'fields': {'authentication.enabled': False}}),
+            ('POST', '/api/config/raw', {'content': 'authentication:\n  enabled: false\n'}),
+            ('POST', '/api/rooms', {'display_name': own}),
+            ('POST', '/api/glossary', {'source': 'God', 'target': own, 'lang': 'zh'}),
+            ('DELETE', f'/api/transcripts/main/{service["day"]}' if service.get('day')
+             else '/api/transcripts/main/2000-01-01', None)):
+        r = requests.request(method, console_url + path, json=body, headers=auth,
+                             timeout=10, verify=False)  # nosec B501
+        if r.status_code != 403 or (r.json() or {}).get('code') != 'demo_only':
+            fail(f'{method} {path} answered {r.status_code} {r.text[:200]}')
+    time.sleep(1)
+    while not heard['new_translation'].empty():
+        if heard['new_translation'].get().get('original') == own:
+            fail('text of the console\'s own reached the listener')
+    ok('announcements, deleting, settings, rooms and the glossary are refused')
+
     console.disconnect()
     reader.disconnect()
 

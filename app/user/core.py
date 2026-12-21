@@ -189,6 +189,36 @@ from app.core.version import VERSION as APP_VERSION  # noqa: E402
 app.jinja_env.globals["app_version"] = APP_VERSION
 from app.core import edition as _edition  # noqa: E402
 app.jinja_env.globals["edition"] = _edition.EDITION
+
+
+def auth_enabled():
+    """Whether signing in is asked for. The demo always asks: its settings
+    cannot turn that off."""
+    return _edition.DEMO or get_config('authentication', 'enabled', default=True)
+
+
+# What the demo refuses over HTTP, whoever asks: anything that would store
+# text of its own (settings, rooms, the glossary) or take lines away.
+_DEMO_REFUSED = (
+    ('POST', re.compile(r'/api/config/(raw|fields)$')),
+    ('POST', re.compile(r'/api/rooms$')),
+    ('DELETE', re.compile(r'/api/rooms/[^/]+$')),
+    ('POST', re.compile(r'/api/glossary$')),
+    ('PUT', re.compile(r'/api/glossary/\d+$')),
+    ('DELETE', re.compile(r'/api/glossary/\d+$')),
+    ('DELETE', re.compile(r'/api/transcripts/[^/]+/[^/]+$')),
+)
+
+
+@app.before_request
+def _demo_refuses():
+    if not _edition.DEMO:
+        return None
+    for method, path in _DEMO_REFUSED:
+        if request.method == method and path.match(request.path):
+            return jsonify({'success': False, 'error': 'Not in the demo edition',
+                            'code': 'demo_only'}), 403
+    return None
 # First, so its hook runs last: what goes out is compressed after every
 # other hook has had its say about the headers.
 install_compression(app)
@@ -1312,7 +1342,7 @@ def require_api_token(f):
 def require_auth(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if not get_config('authentication', 'enabled', default=True):
+        if not auth_enabled():
             # Auth disabled: provide an empty user dict so routes that call
             # request.user.get(...) do not raise AttributeError.
             if not hasattr(request, 'user'):
@@ -1339,7 +1369,7 @@ def require_admin_auth(f):
     """Decorator to require admin authentication (JWT token)"""
     @wraps(f)
     def decorated(*args, **kwargs):
-        if not get_config('authentication', 'enabled', default=True):
+        if not auth_enabled():
             # Auth disabled: provide an empty user dict so routes that call
             # request.user.get(...) do not raise AttributeError.
             if not hasattr(request, 'user'):
@@ -1368,7 +1398,7 @@ def require_admin_auth(f):
 
 def is_admin(sid):
     """Check if session is authenticated admin"""
-    if not get_config('authentication', 'enabled', default=True):
+    if not auth_enabled():
         return True
     return sid in admin_sessions
 

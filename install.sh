@@ -454,7 +454,8 @@ It asks a few questions, then downloads the latest release from GitHub, checks i
 
     # An install made by the old ezy_manager.py
     MIGRATE=""
-    if [ "$MODE" = native ] && [ -d /opt/ezy_speech_translate/config ]; then
+    # (not into the demo: it shows its own sermon, not a church's transcripts)
+    if [ "$MODE" = native ] && [ "$EDITION" != demo ] && [ -d /opt/ezy_speech_translate/config ]; then
         if yesno "$(L "An earlier EzySpeech install is in /opt/ezy_speech_translate. Bring its settings, password and transcripts over?" "在 /opt/ezy_speech_translate 发现旧版安装。要把它的设置、密码和记录迁移过来吗？")" y; then
             MIGRATE=/opt/ezy_speech_translate
         fi
@@ -581,6 +582,21 @@ manage_menu() {
     # sudo's password prompt, asked now in plain sight: later it would be
     # behind a progress bar, waiting on a question nobody can see.
     if [ -n "$sudo_cmd" ] && interactive; then sudo -v </dev/tty || exit 1; fi
+    # install-demo.sh (or --demo, --full) run where the other edition is
+    # installed: this menu keeps the one that is there, so say so.
+    if [ -n "$DEMO_SCRIPT$EDITION_ASKED" ]; then
+        local have
+        have="$(ezyspeech status --json 2>/dev/null | python3 -c 'import json,sys; print(json.load(sys.stdin).get("edition") or "full")' 2>/dev/null)"
+        if [ -n "$have" ] && [ "$have" != "$EDITION" ]; then
+            if [ "$EDITION" = demo ]; then
+                msg "$(L "EzySpeech (not the demo edition) is already installed here. Updating keeps it as it is. To have the demo instead, uninstall it first, then run this again." \
+"这里已经装了 EzySpeech 正式版。更新会保持正式版。如果要换成演示版，请先卸载，再运行这个脚本。")"
+            else
+                msg "$(L "The demo edition is installed here. Updating keeps it the demo. To have EzySpeech instead, uninstall it first, then run this again." \
+"这里装的是演示版。更新会保持演示版。如果要换成正式版，请先卸载，再运行这个脚本。")"
+            fi
+        fi
+    fi
     while :; do
         local installed latest choice
         installed="$(ezyspeech version 2>/dev/null)"

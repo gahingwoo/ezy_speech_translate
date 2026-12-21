@@ -378,7 +378,12 @@ Cockpit module), but:
   listener can choose (`app/demo/script/<lang>.txt`), looked up, never
   fetched: nothing is sent to a translation service, from the server or from
   a listener's browser;
-- nothing else can be said, corrected or imported; the server refuses it.
+- nothing else can be said, corrected, imported, announced or taken away,
+  and its settings, rooms and glossary cannot be changed from a browser; the
+  server refuses all of it, and the console leaves those controls out;
+- it always asks for its password: no setting turns signing in off;
+- a line shows while it is being said in whole words only, so a half-line
+  is never cut where it would mean something else.
 
 What edition an install is comes from its package (an `EDITION` file that
 `ops/make-release.sh` writes into `ezyspeech-demo-<version>.tar.gz`), not from a

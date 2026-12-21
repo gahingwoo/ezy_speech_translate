@@ -66,6 +66,8 @@ def test_the_console_may_say_a_line_or_the_start_of_one():
     assert not demo.accepts(' '.join(line.split()[:4]), True)      # not as a whole line
     assert not demo.accepts('Anything I like', False)
     assert not demo.accepts('', False)
+    # whole words only: a half-line is never cut inside a word
+    assert not demo.accepts(line.split()[0] + ' ' + line.split()[1][:2], False)
 
 
 def test_the_repository_is_ezyspeech_not_the_demo():
@@ -100,25 +102,55 @@ print('@', ok)
     assert r.said == ["['demo']", 'True True', 'False']
 
 
-def test_the_console_says_only_the_script_and_corrects_and_imports_nothing():
+def test_the_console_says_only_the_script_and_changes_nothing_else():
     r = run("""
 from app.user import core
 from app.user import sockets
 from app import demo
 sockets.is_admin = lambda sid: True       # a signed-in console, for this test
-admin = core.socketio.test_client(core.app, query_string='type=admin&client_id=demo-test&room=main')
-admin.get_received()
+admin = core.socketio.test_client(core.app, query_string='type=admin&client_id=demo-admin&room=main')
+listener = core.socketio.test_client(core.app, query_string='client_id=demo-listener&room=main')
+admin.get_received(); listener.get_received()
 def said(event, data):
     admin.emit(event, data)
-    return [m for m in admin.get_received() if m['name'] == 'error']
-print('@', said('new_transcription', {'text': 'A line of my own', 'is_final': True}) != [])
-print('@', said('new_transcription', {'text': demo.lines()[0], 'is_final': True}) == [])
-print('@', said('new_transcription', {'text': 'Good morning', 'is_final': False}) == [])
-print('@', said('correct_translation', {'id': 0, 'corrected_text': 'Changed'}) != [])
-print('@', said('import_transcription', {'original': 'x', 'corrected': 'x'}) != [])
+    refused = [m for m in admin.get_received() if m['name'] == 'error']
+    heard = [m['name'] for m in listener.get_received()]
+    return 'refused' if refused else ('heard' if heard else 'nothing')
+line = demo.lines()[0]
+print('@', said('new_transcription', {'text': 'A line of my own', 'is_final': True}))
+print('@', said('new_transcription', {'text': line, 'is_final': True}))
+print('@', said('new_transcription', {'text': ' '.join(line.split()[:3]), 'is_final': False}))
+print('@', said('new_transcription', {'text': line[:6], 'is_final': False}))
+print('@', said('correct_translation', {'id': 0, 'corrected_text': 'Changed'}))
+print('@', said('import_transcription', {'original': 'x', 'corrected': 'x'}))
+print('@', said('send_announcement', {'text': 'Anything at all', 'duration': 0}))
+print('@', said('delete_items', {'ids': [1]}))
 """)
     assert r.returncode == 0, r.stderr
-    assert r.said == ['True', 'True', 'True', 'True', 'True']
+    assert r.said == ['refused', 'heard', 'heard', 'refused',
+                      'refused', 'refused', 'refused', 'refused']
+
+
+def test_the_demo_stores_nothing_of_its_own_over_http_and_always_asks_to_sign_in():
+    r = run("""
+from app.user import core
+from app.user import routes_pages, routes_translate, routes_admin, sockets, transcripts
+core.get_config = lambda *keys, default=None: False if keys == ('authentication', 'enabled') else default
+print('@', core.auth_enabled())
+c = core.app.test_client()
+for method, path in [('POST', '/api/config/raw'), ('POST', '/api/config/fields'),
+                     ('POST', '/api/rooms'), ('DELETE', '/api/rooms/main'),
+                     ('POST', '/api/glossary'), ('PUT', '/api/glossary/1'),
+                     ('DELETE', '/api/glossary/1'),
+                     ('DELETE', '/api/transcripts/main/2026-12-20')]:
+    res = c.open(path, method=method, json={})
+    print('@', res.status_code, (res.get_json() or {}).get('code'))
+print('@', c.get('/api/rooms').status_code)
+""")
+    assert r.returncode == 0, r.stderr
+    assert r.said[0] == 'True'
+    assert r.said[1:9] == ['403 demo_only'] * 8
+    assert r.said[9] == '200'
 
 
 def test_ezyspeech_itself_still_uses_the_providers_it_is_given():

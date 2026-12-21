@@ -71,8 +71,7 @@ def internal_error(error):
 if __name__ == '__main__':
     logger.info("Starting EzySpeechTranslate Backend Server...")
 
-    auth_enabled = get_config('authentication', 'enabled', default=True)
-    logger.info(f"Authentication: {'Enabled' if auth_enabled else 'Disabled'}")
+    logger.info(f"Authentication: {'Enabled' if auth_enabled() else 'Disabled'}")
 
     # ── Insecure-default credential check ─────────────────────────
     _INSECURE_DEFAULTS = {
