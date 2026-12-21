@@ -38,6 +38,10 @@ set -uo pipefail
 REPO="gahingwoo/ezy_speech_translate"
 API="${EZY_RELEASE_API:-https://api.github.com/repos/$REPO/releases}"
 TITLE="EzySpeech"
+# Which package this installs: EzySpeech, or the demo edition (ops/make-release.sh
+# writes install-demo.sh from this file with the line below set to demo).
+EDITION="full"
+[ "$EDITION" = demo ] && TITLE="EzySpeech Demo"
 
 MODE=""; PORT=1915; ADMIN_PORT=1916; HTTPS=""; EXTERNAL_URL=""; WANT_VERSION=""
 SOURCE=""; COCKPIT=""; ASSUME_YES=""; UI_LANG=""; MANAGE=""
@@ -329,22 +333,24 @@ fetch_release() {
     [ -n "$WANT_VERSION" ] && url="$API/tags/v$WANT_VERSION"
     curl -fsSL -H 'Accept: application/vnd.github+json' "$url" -o "$WORK/release.json" \
         || die "$(L "Could not reach the release list on GitHub." "无法连接 GitHub 获取版本列表。")"
-    eval "$(python3 - "$WORK/release.json" <<'PY'
+    eval "$(python3 - "$WORK/release.json" "$EDITION" <<'PY'
 import json, sys, shlex
 d = json.load(open(sys.argv[1]))
 v = str(d.get('tag_name', '')).lstrip('v')
 a = {x['name']: x['browser_download_url'] for x in d.get('assets', [])}
+name = f'ezyspeech-demo-{v}.tar.gz' if sys.argv[2] == 'demo' else f'ezyspeech-{v}.tar.gz'
 print('VERSION=' + shlex.quote(v))
-print('PKG_URL=' + shlex.quote(a.get(f'ezyspeech-{v}.tar.gz', '')))
+print('PKG_NAME=' + shlex.quote(name))
+print('PKG_URL=' + shlex.quote(a.get(name, '')))
 print('SUMS_URL=' + shlex.quote(a.get('SHA256SUMS', '')))
 print('COCKPIT_URL=' + shlex.quote(a.get(f'ezyspeech-cockpit-{v}.tar.gz', '')))
 PY
 )"
     [ -n "$PKG_URL" ] && [ -n "$SUMS_URL" ] || die "$(L "That release has no package to install." "这个版本没有可安装的包。")"
-    curl -fsSL "$SUMS_URL" -o "$WORK/SHA256SUMS" && curl -fsSL "$PKG_URL" -o "$WORK/ezyspeech-$VERSION.tar.gz" \
+    curl -fsSL "$SUMS_URL" -o "$WORK/SHA256SUMS" && curl -fsSL "$PKG_URL" -o "$WORK/$PKG_NAME" \
         || die "$(L "The download failed." "下载失败。")"
-    PKG="$WORK/ezyspeech-$VERSION.tar.gz"
-    local want; want="$(awk -v f="ezyspeech-$VERSION.tar.gz" '$2 == f || $2 == "*"f {print $1}' "$WORK/SHA256SUMS")"
+    PKG="$WORK/$PKG_NAME"
+    local want; want="$(awk -v f="$PKG_NAME" '$2 == f || $2 == "*"f {print $1}' "$WORK/SHA256SUMS")"
     [ -n "$want" ] && [ "$want" = "$(sha256_of "$PKG")" ] \
         || die "$(L "The package does not match its published SHA-256. Nothing was installed." "安装包与发布的 SHA-256 不符，已停止安装。")"
     COCKPIT_PKG=""
@@ -369,6 +375,8 @@ It asks a few questions, then downloads the latest release from GitHub, checks i
 "欢迎。这会安装 EzySpeech——给现场的实时语音翻译。
 
 接下来问几个问题，然后从 GitHub 下载最新版本、校验并安装。")"
+    [ "$EDITION" = demo ] && msg "$(L "This is the demo edition: it says one short sermon, with translations written beforehand in every language, and nothing else. It installs and runs like EzySpeech." \
+"这是演示版：只讲一篇短讲道，各种语言的译文都是事先写好的，不能讲别的内容。安装和使用方式与 EzySpeech 相同。")"
 
     # How
     local can_native=0 pick=docker; has_systemd && can_native=1

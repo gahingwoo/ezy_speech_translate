@@ -18,6 +18,8 @@ details.
 """
 
 from app.user.core import *  # noqa: F401,F403  (one namespace, split by subject)
+from app import demo  # noqa: E402
+from app.core import edition  # noqa: E402
 
 # ──────────────────────────────────────────
 # WebSocket Events with Security
@@ -299,6 +301,13 @@ def handle_new_transcription(data):
 
     is_final = data.get('is_final', True)  # Default to final for backward compatibility
     temp_id = data.get('temp_id')  # Temporary ID to link interim->final results
+    if edition.DEMO:
+        # The demo says its script and nothing else, and the translations
+        # are its own: none comes in with the line.
+        if not demo.accepts(raw_text, bool(is_final)):
+            emit('error', {'message': 'The demo edition says only its own lines', 'code': 'demo_only'})
+            return
+        data = dict(data, translated=None, language=demo.SOURCE)
     room_id = _admin_room(request.sid)
 
     if not is_final:
@@ -375,6 +384,9 @@ def handle_cancel_interim(data):
 @socketio.on('correct_translation')
 def handle_correct_translation(data):
     """Handle translation correction with validation"""
+    if edition.DEMO:                     # nothing new to translate
+        emit('error', {'message': 'Not in the demo edition', 'code': 'demo_only'})
+        return
     if not is_admin(request.sid):
         emit('error', {'message': 'Unauthorized'})
         disconnect()
@@ -455,6 +467,9 @@ def handle_clear_history():
 @socketio.on('import_transcription')
 def handle_import_transcription(data):
     """Handle import of transcriptions from JSON file"""
+    if edition.DEMO:                     # nothing new to translate
+        emit('error', {'message': 'Not in the demo edition', 'code': 'demo_only'})
+        return
     if not is_admin(request.sid):
         emit('error', {'message': 'Unauthorized'})
         disconnect()

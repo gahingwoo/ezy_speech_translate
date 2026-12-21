@@ -204,6 +204,8 @@ function releaseTranslationSlot() {
  * not exist and then a table of word replacements.
  */
 async function translateViaClientFallback(text, targetLang, cacheKey) {
+    // The demo edition shows only the translations written for its sermon.
+    if (document.documentElement.dataset.edition === 'demo') return '';
     try {
         const url = 'https://translate.googleapis.com/translate_a/single'
             + '?client=gtx&sl=auto&dt=t&tl=' + encodeURIComponent(targetLang)

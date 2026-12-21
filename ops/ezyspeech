@@ -239,6 +239,23 @@ def release_api():
     return conf.get('release_api') or RELEASE_API
 
 
+def own_edition():
+    """'demo' when this command came in the demo edition's package (its
+    EDITION file says so; app/core/edition.py), else 'full'. An update or
+    reinstall fetches the same edition's package, so a demo stays a demo."""
+    try:
+        if (Path(__file__).resolve().parents[1] / 'EDITION').read_text().strip().lower() == 'demo':
+            return 'demo'
+    except OSError:
+        pass
+    return 'full'
+
+
+def package_name(version, edition=None):
+    edition = edition or own_edition()
+    return f'ezyspeech-demo-{version}.tar.gz' if edition == 'demo' else f'ezyspeech-{version}.tar.gz'
+
+
 def fetch_release(tag=None):
     """{version, tarball, sums, cockpit, notes, url} for the latest release, or tag."""
     api = release_api()
@@ -254,7 +271,7 @@ def fetch_release(tag=None):
         raise Fail(f'Could not reach the release list ({url}): {exc}')
     version = str(data.get('tag_name', '')).lstrip('v')
     assets = {a.get('name'): a.get('browser_download_url') for a in data.get('assets') or []}
-    tarball = assets.get(f'ezyspeech-{version}.tar.gz')
+    tarball = assets.get(package_name(version))
     if not version or not tarball or 'SHA256SUMS' not in assets:
         raise Fail(f'Release {data.get("tag_name") or "?"} is missing its package or its sums.')
     return {'version': version, 'tarball': tarball, 'sums': assets['SHA256SUMS'],
@@ -309,12 +326,28 @@ def extract(tarball, into):
 
 # ── preparing a release to run ───────────────────────────────────────────────
 
+def _is_demo_source(source):
+    """Whether a package (or a directory of code) is the demo edition's."""
+    source = Path(source)
+    if source.is_dir():
+        return (source / 'EDITION').exists()
+    try:
+        with tarfile.open(source) as tar:
+            return any(n.split('/')[-1] == 'EDITION' and n.strip('./').count('/') <= 1
+                       for n in tar.getnames())
+    except (OSError, tarfile.TarError):
+        return False
+
+
 def stage_release(conf, source, version):
     """Put a release's code under releases/<version> and get it ready to run.
     source is a .tar.gz package or a directory of code."""
     home = home_of(conf)
     final = home / 'releases' / version
-    if final.exists() and (final / '.ready').exists():
+    # Kept when it is ready and of the same edition: the demo's package and
+    # EzySpeech's carry the same version.
+    if final.exists() and (final / '.ready').exists() \
+            and (final / 'EDITION').exists() == _is_demo_source(source):
         return final
     work = home / 'releases' / f'{version}.new'
     shutil.rmtree(work, ignore_errors=True)
@@ -1026,7 +1059,7 @@ def cmd_status(a):
     cur = current_release(conf)
     data = {'mode': conf['mode'], 'home': conf['home'], 'version': version_of(cur) if cur else None,
             'releases': [r.name for r in releases(conf)], 'health': health(conf),
-            'concurrency': concurrency_of(conf)}
+            'concurrency': concurrency_of(conf), 'edition': own_edition()}
     target = rollback_target(conf)
     data['rollback_to'] = target.name if target else None
     found = settings(conf)

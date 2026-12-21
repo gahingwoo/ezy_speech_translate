@@ -402,6 +402,9 @@ def save_translated(translation_id):
 
     Body: { "translated": "...", "lang": "zh" }
     """
+    from app.core import edition
+    if edition.DEMO:                     # its translations are its own
+        return jsonify({'success': False, 'error': 'demo_only'}), 403
     data = request.get_json(silent=True) or {}
     translated = data.get('translated', '').strip()
     lang = data.get('lang', '').strip()

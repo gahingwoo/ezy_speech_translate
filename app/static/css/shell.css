@@ -349,3 +349,9 @@
 /* The content's old picture gives way to the new one at once rather than
    crossfading: it is the same text, rewrapped. */
 ::view-transition-old(page-main) { display: none; }
+
+/* The demo edition's label beside the product's name (app/core/edition.py). */
+.pf-v6-c-masthead__brand .demo-label {
+  margin-inline-start: var(--pf-t--global--spacer--sm);
+  align-self: center;
+}

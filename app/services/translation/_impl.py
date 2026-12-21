@@ -240,6 +240,11 @@ class GoogleTranslateService:
         """
         if not text or not text.strip():
             return True, text, False
+        from app.core import edition
+        if edition.DEMO:
+            # The demo's translations are written for its lines as they
+            # stand: a glossary's placeholders would leave nothing to find.
+            glossary = None
 
         # Build cache key including a glossary fingerprint so a glossary change
         # invalidates cached results for the same text+lang.

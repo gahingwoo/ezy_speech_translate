@@ -7952,3 +7952,45 @@ window.sharedAiStatusLibrary = {
         lib[lang] = Object.assign({}, lib.en, status[lang]);
     });
 })();
+
+// The demo edition (app/core/edition.py): the console's demo sermon in place
+// of the microphone, and the label every page wears in that edition.
+(function () {
+    const map = window.sharedI18n || {};
+    const K = ['demo_edition', 'demo_title', 'demo_help', 'demo_play', 'demo_pause',
+               'demo_restart', 'demo_say', 'demo_notHere', 'demo_done'];
+    const rows = {
+        en: ["Demo edition", "Demo sermon", "This is the demo edition. It says only this sermon, with its translations written beforehand in every language, and sends nothing to a translation service.", "Play", "Pause", "Start again", "Say this line", "Not in the demo edition", "The sermon has finished"],
+        zh: ["演示版", "演示讲道", "这是演示版。它只讲这篇讲道，各种语言的译文都是事先写好的，不会连接任何翻译服务。", "播放", "暂停", "从头开始", "说这一句", "演示版不提供此功能", "讲道已结束"],
+        yue: ["示範版", "示範講道", "呢個係示範版。佢只會講呢篇講道，各種語言嘅譯文都係預先寫好嘅，唔會連接任何翻譯服務。", "播放", "暫停", "由頭開始", "講呢一句", "示範版冇呢個功能", "講道已經完咗"],
+        "zh-tw": ["展示版", "展示講道", "這是展示版。它只講這篇講道，各種語言的譯文都是事先寫好的，不會連接任何翻譯服務。", "播放", "暫停", "從頭開始", "說這一句", "展示版不提供此功能", "講道已結束"],
+        es: ["Edición de demostración", "Sermón de demostración", "Esta es la edición de demostración. Solo dice este sermón, con sus traducciones escritas de antemano en cada idioma, y no envía nada a ningún servicio de traducción.", "Reproducir", "Pausa", "Empezar de nuevo", "Decir esta frase", "No disponible en la edición de demostración", "El sermón ha terminado"],
+        fr: ["Édition de démonstration", "Sermon de démonstration", "Ceci est l'édition de démonstration. Elle ne dit que ce sermon, avec ses traductions écrites à l'avance dans chaque langue, et n'envoie rien à un service de traduction.", "Lire", "Pause", "Recommencer", "Dire cette phrase", "Pas dans l'édition de démonstration", "Le sermon est terminé"],
+        de: ["Demoversion", "Demo-Predigt", "Dies ist die Demoversion. Sie spricht nur diese Predigt, mit vorab geschriebenen Übersetzungen in jeder Sprache, und sendet nichts an einen Übersetzungsdienst.", "Abspielen", "Pause", "Von vorn beginnen", "Diesen Satz sprechen", "Nicht in der Demoversion", "Die Predigt ist zu Ende"],
+        ru: ["Демоверсия", "Демонстрационная проповедь", "Это демоверсия. Она произносит только эту проповедь, с переводами, заранее написанными на каждом языке, и ничего не отправляет в службу перевода.", "Воспроизвести", "Пауза", "Начать сначала", "Произнести эту фразу", "Недоступно в демоверсии", "Проповедь окончена"],
+        pl: ["Wersja demonstracyjna", "Kazanie demonstracyjne", "To jest wersja demonstracyjna. Wygłasza tylko to kazanie, z tłumaczeniami napisanymi wcześniej w każdym języku, i nie wysyła niczego do żadnej usługi tłumaczenia.", "Odtwórz", "Pauza", "Zacznij od nowa", "Powiedz to zdanie", "Niedostępne w wersji demonstracyjnej", "Kazanie się skończyło"],
+        tr: ["Tanıtım sürümü", "Tanıtım vaazı", "Bu tanıtım sürümüdür. Yalnızca bu vaazı söyler; çevirileri her dilde önceden yazılmıştır ve hiçbir çeviri hizmetine bir şey göndermez.", "Oynat", "Duraklat", "Baştan başla", "Bu cümleyi söyle", "Tanıtım sürümünde yok", "Vaaz bitti"],
+        ja: ["デモ版", "デモ用の説教", "これはデモ版です。この説教だけを話し、各言語の翻訳はあらかじめ書かれたもので、翻訳サービスには何も送りません。", "再生", "一時停止", "最初から", "この文を話す", "デモ版ではご利用いただけません", "説教が終わりました"],
+        ko: ["데모 버전", "데모 설교", "데모 버전입니다. 이 설교만 말하며, 각 언어의 번역은 미리 작성된 것이고 번역 서비스에는 아무것도 보내지 않습니다.", "재생", "일시 정지", "처음부터", "이 문장 말하기", "데모 버전에서는 사용할 수 없습니다", "설교가 끝났습니다"],
+        vi: ["Bản trình diễn", "Bài giảng mẫu", "Đây là bản trình diễn. Bản này chỉ nói bài giảng này, với bản dịch đã viết sẵn cho mọi ngôn ngữ, và không gửi gì đến dịch vụ dịch thuật nào.", "Phát", "Tạm dừng", "Bắt đầu lại", "Nói câu này", "Không có trong bản trình diễn", "Bài giảng đã kết thúc"],
+        th: ["รุ่นสาธิต", "คำเทศนาสาธิต", "นี่คือรุ่นสาธิต จะพูดเฉพาะคำเทศนานี้ โดยมีคำแปลที่เขียนไว้ล่วงหน้าในทุกภาษา และไม่ส่งสิ่งใดไปยังบริการแปลภาษา", "เล่น", "หยุดชั่วคราว", "เริ่มใหม่", "พูดประโยคนี้", "ไม่มีในรุ่นสาธิต", "คำเทศนาจบแล้ว"],
+        id: ["Edisi demo", "Khotbah demo", "Ini adalah edisi demo. Edisi ini hanya mengucapkan khotbah ini, dengan terjemahan yang sudah ditulis sebelumnya dalam setiap bahasa, dan tidak mengirim apa pun ke layanan terjemahan.", "Putar", "Jeda", "Mulai lagi", "Ucapkan kalimat ini", "Tidak tersedia di edisi demo", "Khotbah sudah selesai"],
+        ms: ["Edisi demo", "Khutbah demo", "Ini ialah edisi demo. Edisi ini hanya menyampaikan khutbah ini, dengan terjemahan yang telah ditulis lebih awal dalam setiap bahasa, dan tidak menghantar apa-apa kepada perkhidmatan terjemahan.", "Main", "Jeda", "Mula semula", "Sebut ayat ini", "Tiada dalam edisi demo", "Khutbah telah tamat"],
+        hi: ["डेमो संस्करण", "डेमो प्रवचन", "यह डेमो संस्करण है। यह केवल यही प्रवचन बोलता है, जिसके अनुवाद हर भाषा में पहले से लिखे गए हैं, और किसी अनुवाद सेवा को कुछ नहीं भेजता।", "चलाएँ", "रोकें", "फिर से शुरू करें", "यह वाक्य बोलें", "डेमो संस्करण में उपलब्ध नहीं", "प्रवचन समाप्त हो गया"],
+        ar: ["النسخة التجريبية", "عظة تجريبية", "هذه هي النسخة التجريبية. لا تقول إلا هذه العظة، وترجماتها مكتوبة مسبقًا بكل لغة، ولا ترسل شيئًا إلى أي خدمة ترجمة.", "تشغيل", "إيقاف مؤقت", "البدء من جديد", "قل هذه الجملة", "غير متاح في النسخة التجريبية", "انتهت العظة"],
+        pt: ["Edição de demonstração", "Sermão de demonstração", "Esta é a edição de demonstração. Ela diz apenas este sermão, com as traduções escritas antecipadamente em cada idioma, e não envia nada a nenhum serviço de tradução.", "Reproduzir", "Pausar", "Começar de novo", "Dizer esta frase", "Não disponível na edição de demonstração", "O sermão terminou"],
+        it: ["Edizione dimostrativa", "Sermone dimostrativo", "Questa è l'edizione dimostrativa. Dice soltanto questo sermone, con le traduzioni scritte in anticipo in ogni lingua, e non invia nulla a un servizio di traduzione.", "Riproduci", "Pausa", "Ricomincia", "Di' questa frase", "Non disponibile nell'edizione dimostrativa", "Il sermone è terminato"],
+        nl: ["Demoversie", "Demopreek", "Dit is de demoversie. Die spreekt alleen deze preek uit, met vertalingen die vooraf in elke taal zijn geschreven, en stuurt niets naar een vertaaldienst.", "Afspelen", "Pauze", "Opnieuw beginnen", "Deze zin uitspreken", "Niet in de demoversie", "De preek is afgelopen"],
+        ta: ["செயல்விளக்கப் பதிப்பு", "செயல்விளக்கப் பிரசங்கம்", "இது செயல்விளக்கப் பதிப்பு. இது இந்தப் பிரசங்கத்தை மட்டுமே பேசும்; ஒவ்வொரு மொழியிலும் மொழிபெயர்ப்புகள் முன்பே எழுதப்பட்டவை, எந்த மொழிபெயர்ப்புச் சேவைக்கும் எதையும் அனுப்பாது.", "இயக்கு", "இடைநிறுத்து", "மீண்டும் தொடங்கு", "இந்த வாக்கியத்தைச் சொல்", "செயல்விளக்கப் பதிப்பில் இல்லை", "பிரசங்கம் முடிந்தது"],
+        tl: ["Edisyong pang-demo", "Sermong pang-demo", "Ito ang edisyong pang-demo. Ang sermong ito lamang ang sinasabi nito, na may mga saling isinulat nang maaga sa bawat wika, at wala itong ipinapadala sa anumang serbisyo ng pagsasalin.", "I-play", "I-pause", "Magsimulang muli", "Sabihin ang pangungusap na ito", "Wala sa edisyong pang-demo", "Tapos na ang sermon"],
+        mi: ["Putanga whakaatu", "Kauhau whakaatu", "Ko te putanga whakaatu tēnei. Ko tēnei kauhau anake tāna e kōrero ai, kua oti kē ngā whakamāoritanga te tuhi i ia reo, ā, kāore he mea e tukuna ki tētahi ratonga whakamāori.", "Pūrei", "Okioki", "Tīmata anō", "Kōrerotia tēnei rerenga", "Kāore i te putanga whakaatu", "Kua mutu te kauhau"],
+        sm: ["Lomiga faataʻitaʻi", "Lauga faataʻitaʻi", "O le lomiga faataʻitaʻi lenei. E na o lenei lauga e tautala ai, ma o faaliliuga i gagana uma ua uma ona tusia muamua, ma e leai se mea e auina atu i se auaunaga faaliliu.", "Taʻalo", "Taofi le taimi", "Toe amata", "Tautala lenei fuaiupu", "E le o i ai i le lomiga faataʻitaʻi", "Ua uma le lauga"],
+        to: ["Paaki fakatātā", "Malanga fakatātā", "Ko e paaki fakatātā ʻeni. ʻOku lea pē ʻaki ʻa e malanga ni, mo hono ngaahi liliu kuo ʻosi tohi ki muʻa ʻi he lea kotoa pē, pea ʻoku ʻikai ke ʻave ha meʻa ki ha ngāue liliu lea.", "Taʻalo", "Mālōlō", "Kamata foʻou", "Lea ʻaki ʻa e sētesi ni", "ʻOku ʻikai ʻi he paaki fakatātā", "Kuo ʻosi ʻa e malanga"],
+    };
+    Object.keys(rows).forEach(function (lang) {
+        if (!map[lang]) map[lang] = {};
+        K.forEach(function (key, i) {
+            if (map[lang][key] === undefined) map[lang][key] = rows[lang][i];
+        });
+    });
+})();

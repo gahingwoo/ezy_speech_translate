@@ -187,6 +187,8 @@ app = Flask(__name__,
 app.jinja_env.globals["static_url"] = make_static_url(STATIC_DIR)
 from app.core.version import VERSION as APP_VERSION  # noqa: E402
 app.jinja_env.globals["app_version"] = APP_VERSION
+from app.core import edition as _edition  # noqa: E402
+app.jinja_env.globals["edition"] = _edition.EDITION
 # First, so its hook runs last: what goes out is compressed after every
 # other hook has had its say about the headers.
 install_compression(app)

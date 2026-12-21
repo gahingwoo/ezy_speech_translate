@@ -140,6 +140,20 @@ class LibreTranslateBackend(Backend):
         return response.json().get('translatedText') or None
 
 
+class DemoBackend(Backend):
+    """The demo edition's: the translations written for its script
+    (app/demo), and nothing else. Never sends anything anywhere."""
+    name = "demo"
+
+    def supports(self, lang):
+        from app import demo
+        return demo.lang_of(lang) in demo.languages()
+
+    def translate(self, text, lang, timeout):
+        from app import demo
+        return demo.translation(text, lang)
+
+
 class EchoBackend(Backend):
     """For tests: the line, marked with its language, never sent anywhere."""
     name = "echo"
@@ -159,6 +173,10 @@ def build_backends(session: requests.Session, get) -> list:
     """The backends config.yaml asks for, in its order. `get` reads a
     translation.* setting. One that is named but cannot work (no key) is
     left out, with a warning; with none at all, google_web, as before."""
+    from app.core import edition
+    if edition.DEMO:                 # whatever the settings say
+        logger.info('Translation providers, in order: demo (the demo edition)')
+        return [DemoBackend()]
     out = []
     for name in providers_from(get('providers', 'google_web')):
         if name == 'google_web':

@@ -1,0 +1,130 @@
+"""The demo edition (app/core/edition.py, app/demo): its script in every
+language a listener can choose, line for line; translations looked up and
+nothing else; the console taking only the script; and none of it in
+EzySpeech itself. The edition is read once, at import, so what runs as the
+demo runs in a process of its own."""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from app import demo
+from app.core import edition
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def run(code, demo_edition=True):
+    env = {**os.environ, 'PYTHONPATH': str(ROOT)}
+    env.pop('EZY_EDITION', None)
+    if demo_edition:
+        env['EZY_EDITION'] = 'demo'
+    r = subprocess.run([sys.executable, '-c', code], env=env, cwd=ROOT,
+                       capture_output=True, text=True, timeout=120)
+    r.said = [line[2:] for line in r.stdout.splitlines() if line.startswith('@ ')]
+    return r
+
+
+def test_the_script_is_written_in_every_language_a_listener_can_choose():
+    page = (ROOT / 'app/templates/user.html').read_text(encoding='utf-8')
+    select = re.search(r'<select id="targetLang".*?</select>', page, re.S).group(0)
+    choices = set(re.findall(r'value="([^"]+)"', select))
+    assert choices and choices <= set(demo.languages())
+
+
+def test_every_language_has_every_line_and_no_line_is_english_left_over():
+    english = demo.lines()
+    assert len(english) >= 20
+    for lang, lines in demo.script()[1:]:
+        assert len(lines) == len(english), lang
+        same = [i + 1 for i, (a, b) in enumerate(zip(english, lines)) if a == b]
+        assert not same, f'{lang}.txt lines {same} are the English'
+
+
+def test_a_line_is_looked_up_and_anything_else_is_not():
+    first = demo.lines()[0]
+    assert demo.translation(first, 'zh') == demo.script()[-2][1][0]   # zh, before zh-tw
+    assert demo.translation(first, 'zh-CN') == demo.translation(first, 'zh')
+    assert demo.translation(first, 'en') == first
+    assert demo.translation('  ' + first.replace(' ', '  ') + ' ', 'ko')    # spacing aside
+    assert demo.translation('Something else entirely', 'zh') is None
+    assert demo.translation(first, 'xx') is None
+
+
+def test_several_lines_one_a_row_as_a_transcript_asks():
+    a, b = demo.lines()[:2]
+    assert demo.translation(a + '\n' + b, 'fr').split('\n') == [demo.translation(a, 'fr'),
+                                                               demo.translation(b, 'fr')]
+    assert demo.translation(a + '\nnot in the script', 'fr') is None
+
+
+def test_the_console_may_say_a_line_or_the_start_of_one():
+    line = demo.lines()[2]
+    assert demo.accepts(line, True)
+    assert demo.accepts(' '.join(line.split()[:4]), False)
+    assert not demo.accepts(' '.join(line.split()[:4]), True)      # not as a whole line
+    assert not demo.accepts('Anything I like', False)
+    assert not demo.accepts('', False)
+
+
+def test_the_repository_is_ezyspeech_not_the_demo():
+    # EDITION is written into the demo's package only (ops/make-release.sh).
+    assert not (ROOT / 'EDITION').exists()
+    assert edition.edition_from(ROOT, {}) == 'full'
+
+
+def test_the_package_file_makes_the_demo_and_nothing_undoes_it(tmp_path):
+    assert edition.edition_from(tmp_path, {}) == 'full'
+    assert edition.edition_from(tmp_path, {'EZY_EDITION': 'demo'}) == 'demo'
+    (tmp_path / 'EDITION').write_text('demo\n')
+    assert edition.edition_from(tmp_path, {}) == 'demo'
+    assert edition.edition_from(tmp_path, {'EZY_EDITION': 'full'}) == 'demo'
+
+
+def test_the_demo_translates_only_by_its_script_whatever_the_settings_say():
+    r = run("""
+from app.services.translation.backends import build_backends
+from app.services.translation import get_translation_service
+from app import demo
+names = [b.name for b in build_backends(None, lambda k, d=None: 'google_web,deepl')]
+print('@', names)
+s = get_translation_service()
+ok, text, _ = s.translate(demo.lines()[3], 'ja', glossary=[
+    {'source_term': 'God', 'translation': 'X', 'case_sensitive': False}])
+print('@', ok, text == demo.translation(demo.lines()[3], 'ja'))
+ok, text, _ = s.translate('A line of my own', 'ja')
+print('@', ok)
+""")
+    assert r.returncode == 0, r.stderr
+    assert r.said == ["['demo']", 'True True', 'False']
+
+
+def test_the_console_says_only_the_script_and_corrects_and_imports_nothing():
+    r = run("""
+from app.user import core
+from app.user import sockets
+from app import demo
+sockets.is_admin = lambda sid: True       # a signed-in console, for this test
+admin = core.socketio.test_client(core.app, query_string='type=admin&client_id=demo-test&room=main')
+admin.get_received()
+def said(event, data):
+    admin.emit(event, data)
+    return [m for m in admin.get_received() if m['name'] == 'error']
+print('@', said('new_transcription', {'text': 'A line of my own', 'is_final': True}) != [])
+print('@', said('new_transcription', {'text': demo.lines()[0], 'is_final': True}) == [])
+print('@', said('new_transcription', {'text': 'Good morning', 'is_final': False}) == [])
+print('@', said('correct_translation', {'id': 0, 'corrected_text': 'Changed'}) != [])
+print('@', said('import_transcription', {'original': 'x', 'corrected': 'x'}) != [])
+""")
+    assert r.returncode == 0, r.stderr
+    assert r.said == ['True', 'True', 'True', 'True', 'True']
+
+
+def test_ezyspeech_itself_still_uses_the_providers_it_is_given():
+    r = run("""
+from app.services.translation.backends import build_backends
+print('@', [b.name for b in build_backends(None, lambda k, d=None: 'echo')])
+""", demo_edition=False)
+    assert r.returncode == 0, r.stderr
+    assert r.said == ["['echo']"]

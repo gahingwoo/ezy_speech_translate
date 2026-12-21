@@ -513,8 +513,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (_lastHealth) showTranslationHealth(_lastHealth);
     });
 
-    // Initialize app
-    loadAudioDevices();
+    // Initialize app. The demo edition hears nothing: no microphone to ask for.
+    if (document.documentElement.dataset.edition !== 'demo') loadAudioDevices();
     startSystemMonitor();
     connectWebSocket();
 });
