@@ -131,6 +131,67 @@ installing) passing.
    install is longer and varies from run to run (the runner is shared, and
    300 listeners there is thirty times a Sunday's); it is what to watch.
 
+**Sending (4.2.17).** Measured on a Mac's efficiency cores (a small
+machine), threading used twice eventlet's CPU at 300 listeners and its
+slowest lines took three times as long. Most of it was python-engineio's
+design under threads: every WebSocket has a writer thread waiting on its own
+queue, so one line said to 300 listeners woke 300 OS threads, each taking
+the GIL in turn and framing its message with wsproto. `app/core/ws_out.py`
+replaces that writer (and only under threading):
+
+- The thread that sends (the speaker's handler, a translation) writes each
+  listener's frame itself, when it surely fits the socket's buffer: the
+  bytes not yet taken (SIOCOUTQ on Linux, SO_NWRITE on macOS) plus the frame
+  within a quarter of SO_SNDBUF, so the write cannot wait, TLS included.
+  Otherwise (a phone not taking what it is sent, a frame over 8 KB such as a
+  service's history on joining) that socket gets a thread of its own until
+  it has caught up, so one slow phone holds up only itself. Each socket's
+  messages go in order, one sender at a time; simple-websocket's own writes
+  (a pong, the closing frame) take their turn with them and never wait.
+- Frames are written there, uncompressed: RFC 7692 lets either side send a
+  message uncompressed when compression was agreed, and compressing a short
+  line once per listener costs more than it saves.
+- python-engineio's `close` waits on the writer's queue (`queue.join()`),
+  which nothing reads any more, so it is replaced too: the closing packet
+  and then the WebSocket's closing frame go through the outbox, after the
+  last message.
+- It is a copy of python-engineio's handler, so python-engineio is pinned
+  (4.15.1) and `ws_out.CHECKED` names the versions it was checked against;
+  on any other it logs a warning and leaves python-engineio's writers. So
+  does `EZY_WS_WRITERS=engineio` in the environment.
+
+Two smaller things showed up on the way. The glossary was read from SQLite
+for every line into every language, and under threads that read could wait
+on the line being written (SQLite's busy wait sleeps 1, 2, 5 ms...): 12 ms
+at the median on 10 listeners. It is now kept in memory and read again
+after any change (every write to the glossary is in `app/db.py`, in this
+process). And `run_all` made a thread pool, and started and stopped its
+threads, for every line; one pool is kept now, with the call's last item run
+in the calling thread.
+
+Also found: on macOS a process gunicorn forks is killed by the system if it
+asks the configuration daemon for anything, and requests asks it for the
+proxies on every request. The worker died at its first translation, with a
+"Python quit unexpectedly" report and no line sent. The proxies are now read
+before the fork into the environment (`http_proxy`, `no_proxy`), so the
+worker never asks. Linux, Docker and Podman were not affected.
+
+Before and after, a line to the listener in ms, median / 95th centile, 300
+listeners for a minute in CI (three runs each; "before" is 4.2.16's runs):
+
+| | eventlet | threading, before | threading, after |
+|---|---|---|---|
+| native | 22–36 / 30–48 | 21–26 / 28–32 | 14–22 / 21–34 |
+| Docker | 24–45 / 32–100 | 24–33 / 31–41 | 14–16 / 20–21 |
+| Podman | 23–32 / 31–150 | 26–49 / 32–65 | 14–15 / 20–22 |
+
+On the Mac's efficiency cores, with a busy machine around it, threading's
+median was the lowest of the three at 10, 30 and 300 listeners; its CPU at
+300 is down by a quarter from python-engineio's writers but still above
+eventlet's, and its slowest lines there depend on what else the machine is
+doing. With a translation provider that takes 150 ms, as a real one does,
+the two ways are the same at 10 and 30 listeners (threading a few ms ahead).
+
 **Before step 5:** threading has to have served a real Sunday, on the
 church's own server, without a restart (`sudo ezyspeech concurrency
 threading`; `sudo ezyspeech concurrency eventlet` to go back). Step 5 changes

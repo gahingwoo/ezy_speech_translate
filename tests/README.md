@@ -2,7 +2,7 @@
 
 | Where | What | Runs in CI |
 |---|---|---|
-| `unit/` | The code on its own: the database, translation, passwords and tokens, that every language has every string, the sockets (a listener counted and forgotten), the live state hammered from real threads (`test_threads.py`), the concurrency module each way, and the database written after the sending (`test_db_writer.py`) | the `code` job: `python -m pytest tests/unit` |
+| `unit/` | The code on its own: the database, translation, passwords and tokens, that every language has every string, the sockets (a listener counted and forgotten), the live state hammered from real threads (`test_threads.py`), the concurrency module each way, the database written after the sending (`test_db_writer.py`), and the WebSockets written to under threading (`test_ws_out.py` on a real TCP connection: every message in order from many senders, a listener not reading holding up no one, closing last; `test_ws_out_server.py` in a real gunicorn server with Socket.IO clients, both ways of writing) | the `code` job: `python -m pytest tests/unit` |
 | `smoke/check.py` | An installed EzySpeech used from outside, as a speaker, a listener and an admin do | after each of the three installs |
 | `browser/pages.py` | The pages in Chromium: listener, console, past services, a transcript, the projection screen | after the native install |
 
