@@ -11,6 +11,9 @@ Flask-CORS==6.0.0
 # WebSocket (the client extra is for tests/smoke and tools/loadtest, which talk to a server)
 python-socketio==5.16.2
 python-socketio[client]==5.16.2
+# Pinned because app/core/ws_out.py replaces its WebSocket writer under
+# threading, and checks the version it was written against (CHECKED there).
+python-engineio==4.15.1
 # How the servers serve (EZY_CONCURRENCY, app/core/concurrency.py): eventlet,
 # the default, or real threads under gunicorn with simple-websocket. Both are
 # installed, so either can be chosen without installing anything.

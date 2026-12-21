@@ -132,6 +132,7 @@ def init_db(db_path: str, enabled: bool = True) -> None:
     """Initialise the database.  Call once on server startup."""
     global _db_path, _enabled
     _db_path = db_path
+    _glossary_kept.clear()                # another database: nothing kept from the last
     _enabled = enabled
     if not _enabled:
         logger.info("Database persistence disabled via config")
@@ -511,6 +512,7 @@ def delete_room(room_id: str) -> bool:
                     "UPDATE glossary SET enabled = 0 WHERE room_id = ?", (room_id,)
                 )
                 conn.commit()
+                _glossary_changed()
             return True
         except Exception as exc:
             logger.warning("DB delete_room error: %s", exc)
@@ -519,11 +521,38 @@ def delete_room(room_id: str) -> bool:
 
 # ── Glossary ──────────────────────────────────────────────────────────────────
 
+# The glossary is read for every line said, into every language, and changed
+# only from the console. Read from the database it can wait on a line being
+# written (SQLite's busy wait sleeps 1, 2, 5 ms...), so the answer is kept
+# until a change: every write to the glossary table below calls
+# _glossary_changed() after its commit. Every write goes through this
+# process (the console's server passes them on to this one).
+_glossary_kept: dict = {}
+_glossary_version = 0
+
+
+def _glossary_changed() -> None:
+    global _glossary_version
+    _glossary_version += 1
+    _glossary_kept.clear()
+
+
 def glossary_list(room_id: str | None = None, include_global: bool = True) -> list:
     """List glossary entries. If room_id given and include_global, returns global + room.
-    If room_id is None, returns only global."""
+    If room_id is None, returns only global. Each call gets its own copies."""
     if not _enabled or not _db_path:
         return []
+    version = _glossary_version           # before reading: a change after it is not kept as current
+    kept = _glossary_kept.get((version, room_id, include_global))
+    if kept is None:
+        kept = _glossary_read(room_id, include_global)
+        if kept is not None and version == _glossary_version:
+            _glossary_kept[(version, room_id, include_global)] = kept
+    return [dict(row) for row in (kept or [])]
+
+
+def _glossary_read(room_id, include_global):
+    """The rows from the database, or None when it could not be read."""
     try:
         with _get_conn() as conn:
             if room_id and include_global:
@@ -558,7 +587,7 @@ def glossary_list(room_id: str | None = None, include_global: bool = True) -> li
         ]
     except Exception as exc:
         logger.warning("DB glossary_list error: %s", exc)
-        return []
+        return None
 
 
 def glossary_add(source_term: str, target_lang: str, translation: str,
@@ -583,6 +612,7 @@ def glossary_add(source_term: str, target_lang: str, translation: str,
                      created_by, _dt.now(_tz.utc).replace(tzinfo=None).isoformat()),
                 )
                 conn.commit()
+                _glossary_changed()
                 return cur.lastrowid
         except Exception as exc:
             logger.warning("DB glossary_add error: %s", exc)
@@ -615,6 +645,7 @@ def glossary_update(entry_id: int, **fields) -> bool:
                     f"UPDATE glossary SET {', '.join(sets)} WHERE id = ?", vals  # nosec B608
                 )
                 conn.commit()
+                _glossary_changed()
             return True
         except Exception as exc:
             logger.warning("DB glossary_update error: %s", exc)
@@ -634,6 +665,7 @@ def glossary_delete(entry_id: int) -> bool:
             with _get_conn() as conn:
                 conn.execute("DELETE FROM glossary WHERE id = ?", (eid,))
                 conn.commit()
+                _glossary_changed()
             return True
         except Exception as exc:
             logger.warning("DB glossary_delete error: %s", exc)
@@ -675,6 +707,7 @@ def seed_default_glossary(path: str) -> int:
                         added += 1
                 conn.execute("INSERT INTO meta (key, value) VALUES ('default_glossary', ?)", (now,))
                 conn.commit()
+                _glossary_changed()
                 return added
         except Exception as exc:
             logger.warning("DB seed_default_glossary error: %s", exc)

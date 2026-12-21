@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 from typing import Any, Callable, Iterable
 
 _log = logging.getLogger(__name__)
@@ -50,7 +51,7 @@ if MODE == 'eventlet':
 else:
     import threading
     import time
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 # gunicorn runs the app in a worker process forked from this one, and threads
 # do not cross a fork: a task started before serving would be left behind in
@@ -98,11 +99,52 @@ def run_all(fn: Callable, items: Iterable, size: int) -> None:
             pool.spawn_n(fn, item)
         pool.waitall()
         return
-    with ThreadPoolExecutor(max_workers=size, thread_name_prefix='run_all') as pool:
-        for future in [pool.submit(fn, item) for item in items]:
+    # One pool kept for the process, not one made (and its threads started
+    # and stopped) for every line; no more than `size` of this call's in it
+    # at once, so a long call (a transcript) leaves room for the others.
+    pool, running = _pool(), set()
+
+    def finished(done):
+        for future in done:
             exc = future.exception()
             if exc is not None:
                 _log.warning('run_all: %s failed: %r', getattr(fn, '__name__', fn), exc)
+
+    # The last one here, in the thread that asked: a line into one language
+    # (or the last of several) is not handed to another thread to wait for.
+    items = list(items)
+    if size <= 1:                         # one at a time: all of them here
+        for item in items:
+            try:
+                fn(item)
+            except Exception as exc:
+                _log.warning('run_all: %s failed: %r', getattr(fn, '__name__', fn), exc)
+        return
+    last = items.pop() if items else None
+    others = size - 1
+    for item in items:
+        if len(running) >= others:
+            done, running = wait(running, return_when=FIRST_COMPLETED)
+            finished(done)
+        running.add(pool.submit(fn, item))
+    if last is not None:
+        try:
+            fn(last)
+        except Exception as exc:
+            _log.warning('run_all: %s failed: %r', getattr(fn, '__name__', fn), exc)
+    finished(wait(running).done)
+
+
+_pool_lock = threading.Lock() if MODE != 'eventlet' else None
+_pool_made = None   # (pid, pool): made in the process that uses it, not before a fork
+
+
+def _pool():
+    global _pool_made
+    with _pool_lock:
+        if _pool_made is None or _pool_made[0] != os.getpid():
+            _pool_made = (os.getpid(), ThreadPoolExecutor(max_workers=64, thread_name_prefix='run_all'))
+        return _pool_made[1]
 
 
 def run_blocking(fn: Callable, *args: Any):
@@ -135,6 +177,25 @@ def serve(app, host: str, port: int, *, certfile: str | None = None,
         return
     _gunicorn(app, host, port, certfile=certfile, keyfile=keyfile,
               backlog=backlog, max_size=max_size)
+
+
+def _proxies_into_environment() -> None:
+    """macOS's proxy settings as http_proxy, https_proxy, no_proxy (and so
+    on), when the environment names none of its own."""
+    import urllib.request
+    if urllib.request.getproxies_environment():
+        return
+    found = urllib.request.getproxies_macosx_sysconf()
+    for scheme, url in found.items():
+        os.environ[f'{scheme}_proxy'] = url
+    exceptions = ['localhost', '127.0.0.1', '::1']
+    try:
+        from _scproxy import _get_proxy_settings
+        exceptions += [e for e in _get_proxy_settings().get('exceptions', ()) if e]
+    except Exception:
+        pass
+    # Naming no_proxy alone is enough for requests to look no further.
+    os.environ['no_proxy'] = ','.join(dict.fromkeys(exceptions))
 
 
 def _gunicorn(app, host, port, *, certfile, keyfile, backlog, max_size) -> None:
@@ -182,6 +243,14 @@ def _gunicorn(app, host, port, *, certfile, keyfile, backlog, max_size) -> None:
     if certfile and keyfile:
         options.update(certfile=certfile, keyfile=keyfile)
 
+    # On macOS a forked child may not ask the system for anything through
+    # its configuration daemon, and is killed for trying ("crashed on child
+    # side of fork"); requests asks it for the proxies on every request
+    # unless the environment names them. So they are read here, before the
+    # fork, into the environment, and the worker never asks.
+    if sys.platform == 'darwin':
+        _proxies_into_environment()
+
     class _Server(BaseApplication):
         def load_config(self):
             for key, value in options.items():
@@ -190,6 +259,11 @@ def _gunicorn(app, host, port, *, certfile, keyfile, backlog, max_size) -> None:
         def load(self):
             return app
 
+    # One line to every listener without a thread woken for each
+    # (app/core/ws_out.py); EZY_WS_WRITERS=engineio keeps python-engineio's own.
+    if (os.environ.get('EZY_WS_WRITERS') or '').strip().lower() != 'engineio':
+        from app.core import ws_out
+        ws_out.install()
     _log.info('Serving with real threads (gunicorn gthread, up to %d at once) on %s:%d',
               max_size, host, port)
     _Server().run()

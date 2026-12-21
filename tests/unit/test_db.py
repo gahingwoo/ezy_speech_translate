@@ -129,3 +129,25 @@ def test_nothing_is_written_when_the_database_is_off(tmp_path):
     db.init_db(str(tmp_path / 'off.db'), enabled=False)
     db.persist(line('main', 0, '2026-10-25T09:00:00'))
     assert db.load_all() == [] and db.services() == [] and db.next_id('main') == 0
+
+
+def test_the_glossary_kept_follows_every_change(path):
+    """Read once and kept, and read again after each kind of change."""
+    assert db.glossary_list('main') == []
+    a = db.glossary_add('grace', 'zh', '恩典', room_id=None)
+    assert [g['translation'] for g in db.glossary_list('main')] == ['恩典']
+    db.glossary_update(a, translation='恩惠')
+    assert [g['translation'] for g in db.glossary_list('main')] == ['恩惠']
+    db.upsert_room('youth', 'Youth')
+    b = db.glossary_add('church', 'zh', '教会', room_id='youth')
+    assert len(db.glossary_list('youth')) == 2 and len(db.glossary_list('main')) == 1
+    db.delete_room('youth')
+    assert [g['enabled'] for g in db.glossary_list('youth') if g['id'] == b] == [False]
+    db.glossary_delete(a)
+    assert db.glossary_list('main') == []
+
+
+def test_the_glossary_kept_is_not_changed_by_what_a_caller_does_with_it(path):
+    db.glossary_add('grace', 'zh', '恩典', room_id=None)
+    db.glossary_list('main')[0]['translation'] = 'changed'
+    assert db.glossary_list('main')[0]['translation'] == '恩典'

@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -67,3 +69,19 @@ say(later.wait(5))
 def test_a_mode_it_does_not_know_is_refused():
     r = run('gevent', 'from app.core import concurrency')
     assert r.returncode != 0 and 'EZY_CONCURRENCY' in r.stderr
+
+
+@pytest.mark.skipif(sys.platform != 'darwin', reason="macOS's fork rule only")
+def test_on_macos_the_proxies_are_in_the_environment_before_the_fork():
+    """A worker forked on macOS is killed if requests asks the system for
+    its proxies; with them in the environment it never asks."""
+    r = run('threading', """
+import os, urllib.request
+for k in [k for k in os.environ if k.lower().endswith('_proxy')]:
+    del os.environ[k]
+from app.core import concurrency as c
+c._proxies_into_environment()
+print('@', bool(urllib.request.getproxies_environment()), 'localhost' in os.environ['no_proxy'])
+""")
+    assert r.returncode == 0, r.stderr
+    assert r.said == ['True True']
