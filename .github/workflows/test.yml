@@ -42,6 +42,61 @@ jobs:
   # Each way of installing, serving each way (app/core/concurrency.py):
   # eventlet's green threads, and real threads under gunicorn, which are to
   # replace them (docs/EVENTLET_MIGRATION.md).
+  # The demo edition (app/core/edition.py): its package, as the release
+  # makes it, installed and used. It says its sermon and nothing else.
+  demo:
+    name: demo edition, ${{ matrix.mode }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [native, docker]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: The release files, the demo's among them
+        run: |
+          DIST=/tmp/dist ops/make-release.sh
+          v="$(cat VERSION)"
+          tar -tzf "/tmp/dist/ezyspeech-demo-$v.tar.gz" | grep -qx "ezyspeech-demo-$v/EDITION"
+          ! tar -tzf "/tmp/dist/ezyspeech-$v.tar.gz" | grep -q '/EDITION$'
+          grep -qx 'EDITION="demo"' /tmp/dist/install-demo.sh
+          grep -q " ezyspeech-demo-$v.tar.gz" /tmp/dist/SHA256SUMS
+
+      - name: Install the demo, ${{ matrix.mode }}
+        run: |
+          PW=$(openssl rand -hex 12)
+          echo "::add-mask::$PW"
+          echo "PW=$PW" >> "$GITHUB_ENV"
+          sudo env EZY_ADMIN_PASSWORD="$PW" \
+               python3 ops/ezyspeech install --mode ${{ matrix.mode }} \
+               --source "/tmp/dist/ezyspeech-demo-$(cat VERSION).tar.gz" --progress
+
+      - name: Python for the checks
+        run: |
+          python3 -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install -q requests "python-socketio[client]==5.16.2"
+
+      - name: Used as a demo
+        run: /tmp/smoke/bin/python tests/smoke/demo.py --password "$PW"
+
+      - name: Status says it is the demo
+        run: |
+          sudo ezyspeech status --json | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)
+          assert d["edition"] == "demo", d.get("edition")
+          assert d["running"], d["health"]'
+
+      - name: Uninstalled
+        run: |
+          sudo ezyspeech uninstall --yes
+          ! sudo ezyspeech status 2>/dev/null
+
+      - name: The log, when something failed
+        if: failure()
+        run: sudo ezyspeech logs -n 200 || sudo journalctl -n 200 --no-pager
+
   install-and-use:
     name: ${{ matrix.mode }}, ${{ matrix.concurrency }}
     strategy:

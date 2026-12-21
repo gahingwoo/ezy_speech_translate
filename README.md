@@ -349,9 +349,38 @@ fresh runner and uses each (`.github/workflows/test.yml`, with
 
 The version is in `VERSION`. To release, change it, commit, and push a tag
 `v<version>`. The release workflow checks the tag and `VERSION` agree, builds
-the package, the Cockpit module and `SHA256SUMS` with `ops/make-release.sh`,
-and publishes them with `install.sh`. Running that script by hand builds the
+the package (and the demo edition's, with `install-demo.sh`), the Cockpit
+module and `SHA256SUMS` with `ops/make-release.sh`, and publishes them with
+`install.sh`. Running that script by hand builds the
 same files to test with.
+
+### The demo edition
+
+For showing EzySpeech to people, every release also carries a demo edition:
+
+```bash
+curl -fsSL https://github.com/gahingwoo/ezy_speech_translate/releases/latest/download/install-demo.sh | sudo bash
+```
+
+It installs and runs like EzySpeech (natively, in Docker or Podman, with the
+Cockpit module), but:
+
+- the console plays a short sermon (`app/demo/script/en.txt`) in place of the
+  microphone: **Play** says it line by line at a speaker's pace, each line
+  growing as speech does and then translated; any line can also be said on
+  its own;
+- every translation is the one written for that line in every language a
+  listener can choose (`app/demo/script/<lang>.txt`), looked up, never
+  fetched: nothing is sent to a translation service, from the server or from
+  a listener's browser;
+- nothing else can be said, corrected or imported; the server refuses it.
+
+What edition an install is comes from its package (an `EDITION` file that
+`ops/make-release.sh` writes into `ezyspeech-demo-<version>.tar.gz`), not from a
+setting, so `ezyspeech update` and Cockpit keep a demo a demo, and
+`ezyspeech status` says which it is. `EZY_EDITION=demo` runs a development
+checkout as the demo. The code is the same AGPL code either way; the demo
+only keeps an ordinary install from being used for a real service.
 
 ### Other deployment paths
 
