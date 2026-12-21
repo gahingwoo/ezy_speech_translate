@@ -54,6 +54,12 @@ jobs:
             echo
             echo "An existing install updates with \`sudo ezyspeech update\`, from Cockpit, or from the installer's menu."
             echo
+            echo "The demo edition, for showing EzySpeech to people (one short sermon, translated beforehand into every language, and nothing else):"
+            echo
+            echo '```bash'
+            echo "curl -fsSL https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/install-demo.sh | sudo bash"
+            echo '```'
+            echo
             echo "## Changes"
             echo
             git log --no-merges --format='- %s' ${previous:+"$previous.."}"$GITHUB_REF_NAME"
