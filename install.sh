@@ -14,6 +14,8 @@
 #
 # Options (all optional; with --yes nothing is asked):
 #   --docker | --podman | --native   how to install
+#   --demo | --full            the demo edition (one sermon, written beforehand
+#                              in every language, nothing else) or EzySpeech
 #   --port N  --admin-port N   listener page (1915) and console (1916)
 #   --https                    self-signed HTTPS, so the console's microphone
 #                              works from another computer
@@ -41,7 +43,7 @@ TITLE="EzySpeech"
 # Which package this installs: EzySpeech, or the demo edition (ops/make-release.sh
 # writes install-demo.sh from this file with the line below set to demo).
 EDITION="full"
-[ "$EDITION" = demo ] && TITLE="EzySpeech Demo"
+EDITION_ASKED=""   # set when --demo or --full chose it; install-demo.sh never asks
 
 MODE=""; PORT=1915; ADMIN_PORT=1916; HTTPS=""; EXTERNAL_URL=""; WANT_VERSION=""
 SOURCE=""; COCKPIT=""; ASSUME_YES=""; UI_LANG=""; MANAGE=""
@@ -50,6 +52,8 @@ while [ $# -gt 0 ]; do
         --docker) MODE=docker ;;
         --podman) MODE=podman ;;
         --native) MODE=native ;;
+        --demo) EDITION=demo; EDITION_ASKED=1 ;;
+        --full) EDITION=full; EDITION_ASKED=1 ;;
         --port) PORT="$2"; shift ;;
         --admin-port) ADMIN_PORT="$2"; shift ;;
         --https) HTTPS=self-signed ;;
@@ -69,6 +73,10 @@ while [ $# -gt 0 ]; do
     shift
 done
 case "${UI_LANG:-${LC_ALL:-${LANG:-}}}" in zh*|*_CN*|*_TW*|*_HK*) UI_LANG=zh ;; *) UI_LANG=en ;; esac
+# install-demo.sh is this file with the EDITION line set to demo: it is for the
+# demo and asks nothing about it.
+DEMO_SCRIPT=""; [ "$EDITION" = demo ] && [ -z "$EDITION_ASKED" ] && DEMO_SCRIPT=1
+title_for_edition
 
 OS="$(uname -s)"
 IS_ROOT=0; [ "$(id -u)" = 0 ] && IS_ROOT=1
@@ -84,6 +92,13 @@ if [ -n "$MANAGE" ]; then
 fi
 install_flow
 }
+
+title_for_edition() { if [ "$EDITION" = demo ]; then TITLE="EzySpeech Demo"; else TITLE="EzySpeech"; fi; }
+
+# One file of a package, by a pattern such as '*/VERSION'. GNU tar needs
+# --wildcards for that; the BSD tar on a Mac takes patterns as they are and
+# refuses the option.
+tar_member() { tar -xzOf "$1" --wildcards "$2" 2>/dev/null || tar -xzOf "$1" "$2" 2>/dev/null; }
 
 # ── language ─────────────────────────────────────────────────────────────────
 L() { if [ "$UI_LANG" = zh ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
@@ -325,8 +340,16 @@ fetch_release() {
     if [ -n "$SOURCE" ]; then
         PKG="$SOURCE"
         if [ -d "$SOURCE" ]; then VERSION="$(cat "$SOURCE/VERSION")"
-        else VERSION="$(tar -xzOf "$SOURCE" --wildcards '*/VERSION' 2>/dev/null | head -1)"; fi
+        else VERSION="$(tar_member "$SOURCE" '*/VERSION' | head -1)"; fi
         COCKPIT_PKG="${EZY_COCKPIT_PKG:-}"
+        local has=full
+        if [ -d "$SOURCE" ]; then grep -qx demo "$SOURCE/EDITION" 2>/dev/null && has=demo
+        else tar_member "$SOURCE" '*/EDITION' | grep -qx demo && has=demo; fi
+        if [ -n "$EDITION_ASKED" ] && [ "$has" != "$EDITION" ]; then
+            if [ "$has" = demo ]; then die "$(L "That package is the demo edition, and --full was asked for." "这个安装包是演示版，但指定了 --full。")"
+            else die "$(L "That package is not the demo edition, and --demo was asked for." "这个安装包不是演示版，但指定了 --demo。")"; fi
+        fi
+        EDITION="$has"; title_for_edition
         return
     fi
     local url="$API/latest"
@@ -375,6 +398,14 @@ It asks a few questions, then downloads the latest release from GitHub, checks i
 "欢迎。这会安装 EzySpeech——给现场的实时语音翻译。
 
 接下来问几个问题，然后从 GitHub 下载最新版本、校验并安装。")"
+    # Which edition, unless --demo, --full, --yes, a package (--source) or
+    # install-demo.sh has said
+    if [ -z "$EDITION_ASKED" ] && [ -z "$DEMO_SCRIPT" ] && [ -z "$SOURCE" ]; then
+        EDITION="$(choose "$(L "Which edition?" "安装哪个版本？")" full \
+            full "$(L "EzySpeech — translates whatever is said" "EzySpeech —— 正式版，翻译现场讲的内容")" \
+            demo "$(L "Demo     — one short sermon, written beforehand in every language" "演示版  —— 只讲一篇短讲道，各语言译文事先写好")")" || exit 1
+        title_for_edition
+    fi
     [ "$EDITION" = demo ] && msg "$(L "This is the demo edition: it says one short sermon, with translations written beforehand in every language, and nothing else. It installs and runs like EzySpeech." \
 "这是演示版：只讲一篇短讲道，各种语言的译文都是事先写好的，不能讲别的内容。安装和使用方式与 EzySpeech 相同。")"
 

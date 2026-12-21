@@ -362,6 +362,11 @@ For showing EzySpeech to people, every release also carries a demo edition:
 curl -fsSL https://github.com/gahingwoo/ezy_speech_translate/releases/latest/download/install-demo.sh | sudo bash
 ```
 
+`install.sh` asks which edition to install too, and takes `--demo` (or
+`--full`) to say it without asking; `install-demo.sh` is the same script with
+the demo already chosen. Given a package with `--source`, the package says
+which it is, and asking for the other one stops the install.
+
 It installs and runs like EzySpeech (natively, in Docker or Podman, with the
 Cockpit module), but:
 

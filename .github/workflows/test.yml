@@ -45,11 +45,16 @@ jobs:
   # The demo edition (app/core/edition.py): its package, as the release
   # makes it, installed and used. It says its sermon and nothing else.
   demo:
-    name: demo edition, ${{ matrix.mode }}
+    name: demo edition, ${{ matrix.mode }}, ${{ matrix.how }}
     strategy:
       fail-fast: false
       matrix:
-        mode: [native, docker]
+        include:
+          # install-demo.sh, and install.sh told --demo: both through the
+          # installer people run, from a release served from files here
+          - { mode: native, how: install-demo.sh }
+          - { mode: docker, how: install.sh --demo }
+          - { mode: podman, how: install.sh --demo }
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -62,15 +67,24 @@ jobs:
           ! tar -tzf "/tmp/dist/ezyspeech-$v.tar.gz" | grep -q '/EDITION$'
           grep -qx 'EDITION="demo"' /tmp/dist/install-demo.sh
           grep -q " ezyspeech-demo-$v.tar.gz" /tmp/dist/SHA256SUMS
+          # GitHub's release answer, pointing at the files in /tmp/dist
+          python3 - "$v" > /tmp/dist/latest <<'PY'
+          import json, os, sys
+          v = sys.argv[1]
+          print(json.dumps({'tag_name': 'v' + v, 'assets': [
+              {'name': f, 'browser_download_url': 'file:///tmp/dist/' + f}
+              for f in sorted(os.listdir('/tmp/dist')) if f != 'latest']}))
+          PY
 
-      - name: Install the demo, ${{ matrix.mode }}
+      - name: Installed with ${{ matrix.how }}, ${{ matrix.mode }}
         run: |
           PW=$(openssl rand -hex 12)
           echo "::add-mask::$PW"
           echo "PW=$PW" >> "$GITHUB_ENV"
-          sudo env EZY_ADMIN_PASSWORD="$PW" \
-               python3 ops/ezyspeech install --mode ${{ matrix.mode }} \
-               --source "/tmp/dist/ezyspeech-demo-$(cat VERSION).tar.gz" --progress
+          set -- ${{ matrix.how }}
+          script="/tmp/dist/$1"; shift
+          sudo env EZY_ADMIN_PASSWORD="$PW" EZY_RELEASE_API=file:///tmp/dist \
+               bash "$script" "$@" --${{ matrix.mode }} --yes --no-cockpit
 
       - name: Python for the checks
         run: |
