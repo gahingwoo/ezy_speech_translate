@@ -49,6 +49,10 @@ _spec = importlib.util.spec_from_file_location(
 _config_edit = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_config_edit)
 write_in_place = _config_edit.write_in_place
+_spec = importlib.util.spec_from_file_location(
+    'edition', APP / 'app' / 'core' / 'edition.py')
+_edition = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_edition)
 from secure_loader import (  # noqa: E402
     _atomic_write_0600, _is_strong_secret, client_hash, make_verifier, is_verifier,
 )
@@ -62,6 +66,20 @@ SSL = STATE / 'config' / 'ssl'
 DEFAULT_CONFIG = next((p for p in (APP / 'docker' / 'defaults' / 'config.yaml',
                                    APP / 'config.dist' / 'config.yaml') if p.exists()),
                       APP / 'docker' / 'defaults' / 'config.yaml')
+
+# The demo edition's console signs in as admin / admin unless told otherwise:
+# it is for showing to people, and it can say only its own script, so there
+# is nothing behind the password to keep. Any length is taken there too.
+DEMO_PASSWORD = 'admin'
+
+
+def shortest_password():
+    return 1 if _edition.edition_from(APP) == 'demo' else 8
+
+
+def first_password():
+    return DEMO_PASSWORD if _edition.edition_from(APP) == 'demo' else readable_password()
+
 
 # No 0/O, 1/l/I: it gets read off a screen and typed on a phone.
 _ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
@@ -242,8 +260,8 @@ def ensure_secrets(new_password=None):
         or stored(raw, fernet, 'admin_password') is not None
     if new_password is not None or not has_password:
         password = new_password or os.environ.get('EZY_ADMIN_PASSWORD', '').strip() \
-            or readable_password()
-        if len(password) < 8:
+            or first_password()
+        if len(password) < shortest_password():
             raise SystemExit('The admin password must be at least 8 characters')
         raw['admin_password_hash'] = make_verifier(client_hash(password))
         raw.pop('admin_password', None)

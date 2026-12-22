@@ -23,7 +23,8 @@ def main(argv):
         password = getpass.getpass('New admin password: ')
         if getpass.getpass('Again: ') != password:
             sys.exit('They do not match; nothing was changed.')
-    if len(password) < 8:
+    from app.core.edition import DEMO           # the demo takes any length
+    if len(password) < (1 if DEMO else 8):
         sys.exit('At least 8 characters; nothing was changed.')
     store_admin_password(os.path.abspath(KEY), password)
     if '--generate' in argv:

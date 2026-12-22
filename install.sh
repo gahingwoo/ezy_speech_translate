@@ -27,7 +27,8 @@
 #   --lang en|zh               the language of these screens
 #
 # EZY_ADMIN_PASSWORD in the environment sets the admin password (8 or more
-# characters); otherwise one is made and shown once.
+# characters); otherwise one is made and shown once. The demo edition signs in
+# as admin / admin unless it is set.
 #
 # Copyright (C) 2025-2026 Ga Hing Woo (Jiaxing Hu)
 # This file is part of EzySpeech, and is free software under the GNU Affero
@@ -486,7 +487,8 @@ It asks a few questions, then downloads the latest release from GitHub, checks i
     # The admin password
     # EZY_ADMIN_PASSWORD, for an install with no one to ask (--yes, a script)
     ADMIN_PASSWORD="${EZY_ADMIN_PASSWORD:-}"
-    if [ -z "$MIGRATE" ] && [ -z "$ADMIN_PASSWORD" ] && interactive && ! yesno "$(L "Make a strong admin password for you? (No: type your own)" "要自动生成一个强管理员密码吗？（否：自己输入）")" y; then
+    # (not for the demo: it signs in as admin / admin unless EZY_ADMIN_PASSWORD says otherwise)
+    if [ -z "$MIGRATE" ] && [ -z "$ADMIN_PASSWORD" ] && [ "$EDITION" != demo ] && interactive && ! yesno "$(L "Make a strong admin password for you? (No: type your own)" "要自动生成一个强管理员密码吗？（否：自己输入）")" y; then
         while :; do
             ADMIN_PASSWORD="$(secret "$(L "Admin password (8 or more characters):" "管理员密码（至少 8 位）：")")" || exit 1
             [ "${#ADMIN_PASSWORD}" -ge 8 ] && [ "$ADMIN_PASSWORD" = "$(secret "$(L "Again:" "再输一次：")")" ] && break
@@ -558,7 +560,9 @@ show_result() {
     scheme=http; { [ "$HTTPS" = self-signed ] || [ -n "$(field "$1" https)" ]; } && scheme=https
     [ "$COCKPIT" = yes ] && [ -n "${COCKPIT_PKG:-}" ] && cockpit_line="
   $(field "Cockpit" "Cockpit")https://$ip:9090  → EzySpeech"
-    if [ -n "$pass" ]; then pw_line="$pass
+    if [ "$EDITION" = demo ] && [ "$pass" = admin ]; then pw_line="admin
+  $(L "The demo's default. To set another: sudo ezyspeech password" "演示版默认密码。要换一个：sudo ezyspeech password")"
+    elif [ -n "$pass" ]; then pw_line="$pass
   $(L "Write it down: it is not shown again." "请记下：不会再显示。")"
     elif [ -n "${ADMIN_PASSWORD:-}" ]; then pw_line="$(L "(the one you typed)" "（你刚输入的那个）")"
     else pw_line="$(L "(kept from the earlier install)" "（沿用旧安装的密码）")"; fi

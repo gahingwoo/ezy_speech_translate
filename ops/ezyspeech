@@ -1256,7 +1256,8 @@ def cmd_password(a):
         password = getpass.getpass('New admin password: ')
         if getpass.getpass('Again: ') != password:
             raise Fail('They do not match; nothing was changed.')
-    if not password or len(password) < 8:
+    # The demo takes any length: it is signed in to as admin / admin by default
+    if not password or len(password) < (1 if own_edition() == 'demo' else 8):
         raise Fail('At least 8 characters; nothing was changed.')
     if a.username:
         set_username(conf, a.username)

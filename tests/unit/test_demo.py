@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from app import demo
 from app.core import edition
 
@@ -160,3 +162,29 @@ print('@', [b.name for b in build_backends(None, lambda k, d=None: 'echo')])
 """, demo_edition=False)
     assert r.returncode == 0, r.stderr
     assert r.said == ["['echo']"]
+
+
+def _init_module():
+    import importlib.util
+    path = Path(__file__).resolve().parents[2] / 'docker' / 'init.py'
+    spec = importlib.util.spec_from_file_location('ezy_init_for_test', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_demo_signs_in_as_admin_admin_and_ezyspeech_makes_a_strong_one(tmp_path, monkeypatch):
+    init = _init_module()
+    monkeypatch.delenv('EZY_ADMIN_PASSWORD', raising=False)
+    monkeypatch.setattr(init, 'SECRETS', tmp_path / 'secrets.key')
+    monkeypatch.setattr(init, 'APP', tmp_path)          # no EDITION file: EzySpeech
+    monkeypatch.delenv('EZY_EDITION', raising=False)
+    made = init.ensure_secrets()
+    assert made != 'admin' and len(made) >= 16
+    with pytest.raises(SystemExit):
+        init.ensure_secrets(new_password='admin')
+
+    (tmp_path / 'EDITION').write_text('demo\n')
+    (tmp_path / 'secrets.key').unlink()
+    assert init.ensure_secrets() == 'admin'
+    assert init.ensure_secrets(new_password='abc') == 'abc'   # any length in the demo
