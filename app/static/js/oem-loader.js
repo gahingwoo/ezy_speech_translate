@@ -61,7 +61,9 @@ function applyOEMConfig(oemConfig) {
     const baseHeaderHeight = 40;  // Base height for header icon
     const maxHeaderHeight = Math.round(baseHeaderHeight * iconScale);
     
-    const brandElements = document.querySelectorAll('.brand span:first-child');
+    // Never the only span: where there is no mark (the demo edition), that is
+    // the name.
+    const brandElements = document.querySelectorAll('.brand span:first-child:not(:last-child)');
     brandElements.forEach(el => {
         if (!el.querySelector('img')) {
             if (brandIcon.includes('/') || brandIcon.includes('.')) {
