@@ -55,6 +55,7 @@ with sync_playwright() as pw:
     page.goto(f'{U}/?room=main')
     page.wait_for_selector('#translationsList .translation-card', timeout=20000)
     check(page.locator('#translationsList .translation-card').count() > 0, 'listener shows the lines said')
+    check(page.evaluate('document.documentElement.lang') == 'zh-Hans', 'the page says it is in simplified Chinese')
     page.locator('#translationsList .mark-btn').first.click()
     check(page.locator('#marksCount').inner_text().strip() == '1', 'a line is marked')
     page.evaluate('showMarks()')
@@ -90,6 +91,7 @@ with sync_playwright() as pw:
     errors = watch(page, 'transcript')
     page.goto(U + service['path'] + '&lang=zh')
     check(page.locator('.transcript-paragraph').count() >= 1, 'the transcript opens by its link')
+    check(page.locator('#transcriptText-body').get_attribute('lang') == 'zh-Hans', 'and says which Chinese it is in')
     check(not errors, 'transcript without script errors ' + '; '.join(errors))
 
     # The projection screen.

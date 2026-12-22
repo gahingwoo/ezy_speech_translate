@@ -185,6 +185,11 @@ def _service_or_404(room_id: str, day: str):
     return room_id, lines or None
 
 
+# As app/i18n/runtime.js says it to the browser: which Chinese, so its
+# characters and punctuation are drawn in that script's shapes.
+_LANG_TAGS = {'zh': 'zh-Hans', 'zh-tw': 'zh-Hant-TW', 'yue': 'yue-Hant-HK', 'tl': 'fil'}
+
+
 def _lang_arg() -> str:
     lang = (request.args.get('lang') or '').strip().lower()
     return lang if _READING_LANG.match(lang) else ''
@@ -211,6 +216,7 @@ def transcript_page(room_id, day):
         day=day, date_iso=first.date().isoformat(),
         first=first.strftime('%H:%M'), last=last.strftime('%H:%M'),
         lang=lang, spoken=spoken, translated=(lang != spoken),
+        lang_tag=_LANG_TAGS.get(lang, lang), spoken_tag=_LANG_TAGS.get(spoken, spoken),
         paragraphs=_paragraphs(lines, lang), lines=len(lines), key=key)
 
 

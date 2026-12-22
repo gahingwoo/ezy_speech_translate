@@ -108,13 +108,13 @@
         </section>
 
         <section class="pf-v6-c-page__main-section transcript-body">
-          <article class="transcript-measure transcript-text" id="transcriptText-body" lang="{{ lang }}">
+          <article class="transcript-measure transcript-text" id="transcriptText-body" lang="{{ lang_tag }}">
 {% for p in paragraphs %}
             <div class="transcript-paragraph">
               <span class="transcript-time">{{ p.at }}</span>
               <p class="transcript-read">{% for r in p.read %}{{ p.read_sep[loop.index0] }}{% if r %}{{ r }}{% else %}<span class="transcript-untranslated" title="Not translated" data-i18n-title="tr_notTranslated">{{ p.said[loop.index0] }}</span>{% endif %}{% endfor %}</p>
 {% if translated %}
-              <p class="transcript-said" lang="{{ spoken }}" hidden>{{ p.said_text }}</p>
+              <p class="transcript-said" lang="{{ spoken_tag }}" hidden>{{ p.said_text }}</p>
 {% endif %}
             </div>
 {% endfor %}

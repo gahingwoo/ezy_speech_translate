@@ -82,6 +82,15 @@
         return 'en';
     };
 
+    // The page's own language, for the browser: it chooses the shapes of
+    // Chinese characters and where their punctuation sits, how a screen reader
+    // speaks, and whether to offer a translation. A bare "zh" says neither
+    // script, and a computer set to Hong Kong or Taiwan then draws simplified
+    // text with traditional punctuation, so each Chinese names its own.
+    // (app/user/transcripts.py has the same table for the transcript page.)
+    const TAGS = { zh: 'zh-Hans', 'zh-tw': 'zh-Hant-TW', yue: 'yue-Hant-HK', tl: 'fil' };
+    window.languageTag = function (lang) { return TAGS[lang] || lang; };
+
     window.applyDisplayLanguage = function (lang) {
         const raw = lang || localStorage.getItem('displayLanguage') || window.detectDisplayLanguage();
         const i18n = window.sharedI18n || {};
@@ -98,6 +107,7 @@
         window._applyingDisplayLanguage = true;
         try {
             window._displayLanguage = resolved;
+            document.documentElement.lang = window.languageTag(resolved);
 
             // Text content. {version} is the running version, which the server
             // writes on the root element: the strings no longer hold a number
