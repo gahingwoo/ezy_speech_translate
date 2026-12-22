@@ -38,12 +38,12 @@
         <div class="pf-v6-c-login__container">
             <!-- Logotype. The .login-logo-icon class is where oem-loader.js
                  puts a customer's brand image, so it stays. -->
-            <header class="pf-v6-c-login__header">
+            {% if edition != 'demo' %}<header class="pf-v6-c-login__header">
                 <div class="login-logo-icon">
                     <img class="pf-v6-c-brand" src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208"
                         alt="Mt Albert Baptist">
                 </div>
-            </header>
+            </header>{% endif %}
 
             <main class="pf-v6-c-login__main">
                 <!-- .login-logo is the hook oem-loader.js looks for to

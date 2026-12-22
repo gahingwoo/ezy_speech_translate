@@ -13,7 +13,7 @@
        church's icon and name (/manifest.webmanifest). The bar colour is the
        page's own ground; the script below darkens it with the theme. -->
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="apple-touch-icon" href="{{ static_url('img/apple-touch-icon.png') }}">
+  {% if edition != 'demo' %}<link rel="apple-touch-icon" href="{{ static_url('img/apple-touch-icon.png') }}">{% endif %}
   <meta name="theme-color" content="#f2f2f2">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -92,7 +92,7 @@
           <!-- .brand and the order of its two spans are what oem-loader.js
                writes a customer's icon and name into. -->
           <div class="pf-v6-c-masthead__logo brand">
-            <span aria-hidden="true"><img class="pf-v6-c-brand brand-mark" src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt=""></span>
+            {% if edition != 'demo' %}<span aria-hidden="true"><img class="pf-v6-c-brand brand-mark" src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt=""></span>{% endif %}
             <span>EzySpeech User</span>
           </div>
           {% if edition == 'demo' %}
@@ -242,6 +242,7 @@
                   <span class="pf-v6-c-nav__link-text" data-i18n="nav_saveCopy">Save a copy</span></button></li>
             </ul>
           </section>
+          {% if edition != 'demo' %}<!-- the church's own site; not in the demo -->
           <section class="pf-v6-c-nav__section" aria-labelledby="nav-elsewhere-title">
             <h2 class="pf-v6-c-nav__section-title" id="nav-elsewhere-title"
                 data-i18n="nav_elsewhere">Elsewhere</h2>
@@ -252,6 +253,7 @@
                   <span class="pf-v6-c-nav__link-text">Mt Albert Baptist</span></a></li>
             </ul>
           </section>
+          {% endif %}
         </nav>
       </div>
     </div>
@@ -1049,8 +1051,8 @@
     <div class="pf-v6-c-about-modal-box" role="dialog" aria-modal="true"
          aria-labelledby="aboutTitle">
       <div class="pf-v6-c-about-modal-box__brand">
-        <img class="pf-v6-c-about-modal-box__brand-image"
-             src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt="">
+        {% if edition != 'demo' %}<img class="pf-v6-c-about-modal-box__brand-image"
+             src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt="">{% endif %}
       </div>
       <div class="pf-v6-c-about-modal-box__close">
         <button class="pf-v6-c-button pf-m-plain about-close" type="button"

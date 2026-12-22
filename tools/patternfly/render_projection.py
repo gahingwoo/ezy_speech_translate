@@ -180,8 +180,8 @@ def build():
   <div class="proj">
     <div class="proj-top">
       <span class="brand">
-        <img class="pf-v6-c-brand brand-mark" src="{{ static_url('img/mabc-mark.png') }}"
-             width="208" height="208" alt="">
+        {%% if edition != 'demo' %%}<img class="pf-v6-c-brand brand-mark" src="{{ static_url('img/mabc-mark.png') }}"
+             width="208" height="208" alt="">{%% endif %%}
         <span class="brand-name" id="projRoom">EzySpeech</span>
       </span>
       <span class="proj-top-end">

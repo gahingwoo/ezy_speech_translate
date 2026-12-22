@@ -225,8 +225,8 @@ def build():
                two spans are what oem-loader.js writes a customer's icon and
                name into. -->
           <a class="pf-v6-c-masthead__logo brand" href="/admin">
-            <span aria-hidden="true"><img class="pf-v6-c-brand brand-mark"
-                 src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt=""></span>
+            {%% if edition != 'demo' %%}<span aria-hidden="true"><img class="pf-v6-c-brand brand-mark"
+                 src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt=""></span>{%% endif %%}
             <span>EzySpeech Admin</span>
           </a>
         </div>

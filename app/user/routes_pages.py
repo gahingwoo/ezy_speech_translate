@@ -486,6 +486,9 @@ def web_manifest():
              'purpose': 'maskable'},
         ],
     }
+    from app.core import edition
+    if edition.DEMO:                     # the icons are the church's mark
+        del manifest['icons']
     return Response(json.dumps(manifest, ensure_ascii=False), mimetype='application/manifest+json',
                     headers={'Cache-Control': 'public, max-age=3600'})
 

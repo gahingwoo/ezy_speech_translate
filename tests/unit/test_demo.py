@@ -188,3 +188,22 @@ def test_the_demo_signs_in_as_admin_admin_and_ezyspeech_makes_a_strong_one(tmp_p
     (tmp_path / 'secrets.key').unlink()
     assert init.ensure_secrets() == 'admin'
     assert init.ensure_secrets(new_password='abc') == 'abc'   # any length in the demo
+
+
+PAGES = """
+from app.user import core
+from app.user import routes_pages, routes_translate, routes_admin, sockets, transcripts
+c = core.app.test_client()
+for path in ('/', '/projection'):
+    body = c.get(path).get_data(as_text=True)
+    print('@', path, 'mabc-mark' in body, 'mabc.org.nz' in body, 'apple-touch-icon' in body)
+print('@', 'icons' in c.get('/manifest.webmanifest').get_json())
+"""
+
+
+def test_the_demo_shows_no_church_mark_and_ezyspeech_still_does():
+    demo_run, full_run = run(PAGES), run(PAGES, demo_edition=False)
+    assert demo_run.returncode == 0, demo_run.stderr
+    assert full_run.returncode == 0, full_run.stderr
+    assert demo_run.said == ['/ False False False', '/projection False False False', 'False']
+    assert full_run.said == ['/ True True True', '/projection True False False', 'True']

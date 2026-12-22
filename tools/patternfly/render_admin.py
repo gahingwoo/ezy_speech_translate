@@ -878,8 +878,8 @@ def about_modal():
     <div class="pf-v6-c-about-modal-box" role="dialog" aria-modal="true"
          aria-labelledby="aboutTitle">
       <div class="pf-v6-c-about-modal-box__brand">
-        <img class="pf-v6-c-about-modal-box__brand-image"
-             src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt="">
+        {%% if edition != 'demo' %%}<img class="pf-v6-c-about-modal-box__brand-image"
+             src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt="">{%% endif %%}
       </div>
       <div class="pf-v6-c-about-modal-box__close">
         <button class="pf-v6-c-button pf-m-plain about-close" type="button"
@@ -1344,7 +1344,7 @@ def build():
           <!-- .brand and the order of its two spans are what oem-loader.js
                writes a customer's icon and name into. -->
           <div class="pf-v6-c-masthead__logo brand">
-            <span aria-hidden="true"><img class="pf-v6-c-brand brand-mark" src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt=""></span>
+            {%% if edition != 'demo' %%}<span aria-hidden="true"><img class="pf-v6-c-brand brand-mark" src="{{ static_url('img/mabc-mark.png') }}" width="208" height="208" alt=""></span>{%% endif %%}
             <span>EzySpeech Admin</span>
           </div>
           {%% if edition == 'demo' %%}
