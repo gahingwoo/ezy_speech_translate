@@ -12,7 +12,7 @@ import hashlib
 import sys
 
 import requests
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright
 
 p = argparse.ArgumentParser()
 p.add_argument('--base', default='http://127.0.0.1')
@@ -55,7 +55,14 @@ with sync_playwright() as pw:
     page.goto(f'{U}/?room=main')
     page.wait_for_selector('#translationsList .translation-card', timeout=20000)
     check(page.locator('#translationsList .translation-card').count() > 0, 'listener shows the lines said')
-    check(page.evaluate('document.documentElement.lang') == 'zh-Hans', 'the page says it is in simplified Chinese')
+    # A moment after the first line: the page takes the reader's language
+    # once its scripts are up.
+    try:
+        page.wait_for_selector('html[lang="zh-Hans"]', timeout=10000)
+        said = True
+    except PlaywrightTimeout:
+        said = False
+    check(said, 'the page says it is in simplified Chinese')
     page.locator('#translationsList .mark-btn').first.click()
     check(page.locator('#marksCount').inner_text().strip() == '1', 'a line is marked')
     page.evaluate('showMarks()')
