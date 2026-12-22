@@ -207,3 +207,45 @@ def test_the_demo_shows_no_church_mark_and_ezyspeech_still_does():
     assert full_run.returncode == 0, full_run.stderr
     assert demo_run.said == ['/ False False False', '/projection False False False', 'False']
     assert full_run.said == ['/ True True True', '/projection True False False', 'True']
+
+
+def test_the_demo_listener_page_links_to_its_console():
+    code = """
+from app.user import core
+from app.user import routes_pages, routes_translate, routes_admin, sockets, transcripts
+S = {('admin_server', 'port'): 2916, ('admin_server', 'use_https'): False}
+get = lambda *keys, default=None: S.get(keys, default)
+core.get_config = routes_pages.get_config = get
+c = core.app.test_client()
+def page(): return c.get('/', headers={'Host': 'demo.example:1915'}).get_data(as_text=True)
+print('@', 'href="http://demo.example:2916/login"' in page())
+S[('admin_server', 'external_url')] = 'https://console.example/'
+print('@', 'href="https://console.example/login"' in page())
+S[('admin_server', 'external_url')] = 'javascript:alert(1)'
+print('@', 'javascript:alert' in page())
+"""
+    r = run(code)
+    assert r.returncode == 0, r.stderr
+    assert r.said == ['True', 'True', 'False']
+    full = run(code, demo_edition=False)
+    assert full.returncode == 0, full.stderr
+    assert full.said == ['False', 'False', 'False']
+
+
+def test_the_sign_in_page_shows_only_the_demos_own_password():
+    code = """
+from secure_loader import client_hash, make_verifier
+import app.core.config as config
+real = config.get_config
+config.get_config = lambda *keys, default=None: (
+    make_verifier(client_hash(%r)) if keys == ('authentication', 'admin_password_hash')
+    else 'admin' if keys == ('authentication', 'admin_username') else real(*keys, default=default))
+from app.admin import server
+print('@', server.DEMO_SIGN_IN, flush=True)
+print('@', 'demo-sign-in' in server.app.test_client().get('/login').get_data(as_text=True), flush=True)
+import os; os._exit(0)
+"""
+    own = run(code % 'admin')
+    assert own.said == ["{'username': 'admin', 'password': 'admin'}", 'True'], own.stderr
+    assert run(code % 'another').said == ['None', 'False']
+    assert run(code % 'admin', demo_edition=False).said == ['None', 'False']

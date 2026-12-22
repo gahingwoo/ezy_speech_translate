@@ -1255,6 +1255,13 @@ def build():
                   <span class="pf-v6-c-button__text" data-i18n="nav_saveCopy">Save a copy</span>
                 </button>
               </div>
+              {%% if edition == 'demo' %%}
+              <!-- The demo has no one speaking: the console plays its sermon. -->
+              <p class="meta demo-hint"><span data-i18n="demo_consoleHelp">Press Play in the console, and
+                the sermon shows here.</span>
+                <a href="{{ demo_console_url }}" target="_blank" rel="noopener"
+                   data-i18n="demo_console">Open the console</a></p>
+              {%% endif %%}
 
               <div class="section">
                 <div class="pf-v6-c-card" id="now">

@@ -119,6 +119,13 @@ ADMIN_USERNAME = get_config("authentication", "admin_username", default="admin")
 # A PBKDF2 verifier, never the password: see secure_loader.py. There is no
 # default; with none set, nobody signs in.
 ADMIN_VERIFIER = get_config("authentication", "admin_password_hash", default=None)
+# The demo's sign-in page says how to sign in, while the password is still the
+# demo's own (docker/init.py); one that somebody set is never shown. Worked
+# out once: setting a password restarts the servers.
+from app.auth.passwords import check_verifier, client_hash  # noqa: E402
+DEMO_SIGN_IN = None
+if _edition_for_auth.DEMO and ADMIN_VERIFIER and check_verifier(client_hash("admin"), ADMIN_VERIFIER):
+    DEMO_SIGN_IN = {"username": ADMIN_USERNAME, "password": "admin"}
 # Resolve the JWT secret: if missing or a known insecure default, a strong
 # secret is generated and persisted to secrets.key (shared with the user
 # server). Existing configured secrets are used unchanged.
@@ -452,7 +459,7 @@ def index():
 @app.route("/login")
 def login_page():
     """Serve login page"""
-    return render_template("login.html")
+    return render_template("login.html", demo_sign_in=DEMO_SIGN_IN)
 
 @app.route("/admin")
 def admin_page():

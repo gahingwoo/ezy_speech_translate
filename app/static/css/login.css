@@ -50,6 +50,17 @@ body { margin: 0; }
   display: inline-block;
 }
 
+/* The demo edition's own sign-in, said above the form. */
+.demo-sign-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-t--global--spacer--xs) var(--pf-t--global--spacer--lg);
+  margin-block-end: var(--pf-t--global--spacer--lg);
+}
+.demo-sign-in div { display: flex; gap: var(--pf-t--global--spacer--sm); }
+.demo-sign-in dt { font-weight: var(--pf-t--global--font--weight--body--bold); }
+.demo-sign-in dd { font-family: var(--pf-t--global--font--family--mono); }
+
 /* ── theme crossfade ──────────────────────────────────────────────────── */
 /* theme.js swaps the theme inside a view transition, and this is how long the
    browser's crossfade lasts. Inverting a page of text in a single frame is a

@@ -383,7 +383,9 @@ Cockpit module), but:
   server refuses all of it, and the console leaves those controls out;
 - it always asks for its password: no setting turns signing in off. The
   console signs in as **admin / admin** unless `EZY_ADMIN_PASSWORD` sets
-  another at install, and `ezyspeech password` takes any length there;
+  another at install, and `ezyspeech password` takes any length there. The
+  sign-in page shows that name and password while they are still the default,
+  and the listener page links to the console;
 - a line shows while it is being said in whole words only, so a half-line
   is never cut where it would mean something else.
 

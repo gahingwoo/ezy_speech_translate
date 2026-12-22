@@ -56,6 +56,13 @@
                 </header>
 
                 <div class="pf-v6-c-login__main-body">
+                    {% if demo_sign_in %}
+                    <!-- The demo edition, with the password it came with. -->
+                    <dl class="demo-sign-in">
+                        <div><dt data-i18n="username">Username</dt> <dd>{{ demo_sign_in.username }}</dd></div>
+                        <div><dt data-i18n="password">Password</dt> <dd>{{ demo_sign_in.password }}</dd></div>
+                    </dl>
+                    {% endif %}
                     <form class="pf-v6-c-form" id="loginForm" onsubmit="return false;" novalidate>
                         <div class="pf-v6-c-form__group">
                             <div class="pf-v6-c-form__group-label">

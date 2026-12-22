@@ -18,12 +18,27 @@ details.
 """
 
 import json
+from urllib.parse import urlsplit
 
 from app.user.core import *  # noqa: F401,F403  (one namespace, split by subject)
 
 # ──────────────────────────────────────────
 # Routes with Protection
 # ──────────────────────────────────────────
+def console_url():
+    """The console's sign-in page, as this visitor would reach it: its public
+    address if the settings give one, else this host on the console's port.
+    The demo edition links to it."""
+    external = (get_config('admin_server', 'external_url', default=None) or '').rstrip('/')
+    if external.startswith(('http://', 'https://')):
+        return external + '/login'
+    scheme = 'https' if get_config('admin_server', 'use_https', default=True) else 'http'
+    host = urlsplit('//' + request.host).hostname or 'localhost'
+    if ':' in host:
+        host = f'[{host}]'
+    return f"{scheme}://{host}:{get_config('admin_server', 'port', default=1916)}/login"
+
+
 @app.route('/')
 @limiter.limit("60 per minute")
 @check_client_access
@@ -31,6 +46,7 @@ def index():
     """Main client interface"""
     return render_template(
         'user.html',
+        demo_console_url=console_url(),
         bible_detection_enabled=bool(BIBLE_DETECTION_ENABLED and bible_detector is not None),
     )
 
