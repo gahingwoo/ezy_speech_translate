@@ -8,6 +8,11 @@
         expected from the echo provider (EZY_TRANSLATION_PROVIDERS=echo):
         "[zh] TEXT", with nothing sent off the machine.
 
+    check.py scripture --password PW
+        a passage named in a line, and one only read out, both found and in
+        the service's list of passages. Found on the machine itself, from the
+        files EzySpeech comes with.
+
     check.py history --has TEXT [--has-not TEXT]
         what the transcript holds, as a listener's page loads it.
 
@@ -69,6 +74,35 @@ def listener(base, lang=None):
     return sio, events, ready
 
 
+def login(password):
+    return requests.post(f'{ARGS.base}:{ARGS.admin_port}/api/login', timeout=10, verify=False,  # nosec B501
+                         json={'username': ARGS.user,
+                               'password_hash': hashlib.sha256(password.encode()).hexdigest()})
+
+
+def sign_in():
+    r = login(ARGS.password)
+    if r.status_code != 200 or not r.json().get('token'):
+        fail(f'the right password gave {r.status_code}: {r.text[:200]}')
+    ok('admin signed in')
+    return r.json()['token']
+
+
+def console(token):
+    """The console, connected to the room main and accepted."""
+    admin_events = queue.Queue()
+    admin = socketio.Client(reconnection=False)
+    admin.on('admin_connected', lambda d: admin_events.put(d))
+    admin.connect(f'{ARGS.base}:{ARGS.port}?type=admin&client_id=smoke-admin',
+                  transports=['websocket', 'polling'])
+    admin.emit('admin_connect', {'token': token, 'room': 'main'})
+    got = wait_for(admin_events, 'admin_connected')
+    if not got.get('success'):
+        fail(f'the console was refused: {got}')
+    ok('console connected')
+    return admin
+
+
 def live():
     base = ARGS.base
     version = (ROOT / 'VERSION').read_text().strip()
@@ -94,33 +128,15 @@ def live():
         fail(f'listener page: {r.status_code}, version {"found" if version in r.text else "missing"}')
     ok('listener page served')
 
-    def login(password):
-        return requests.post(f'{base}:{ARGS.admin_port}/api/login', timeout=10, verify=False,  # nosec B501
-                             json={'username': ARGS.user,
-                                   'password_hash': hashlib.sha256(password.encode()).hexdigest()})
-
     r = login(ARGS.password + '-wrong')
     if r.status_code != 401:
         fail(f'a wrong password gave {r.status_code}, not 401')
     ok('wrong password refused')
-    r = login(ARGS.password)
-    if r.status_code != 200 or not r.json().get('token'):
-        fail(f'the right password gave {r.status_code}: {r.text[:200]}')
-    token = r.json()['token']
-    ok('admin signed in')
+    token = sign_in()
 
     reader, events, _ = listener(base, lang='zh')
 
-    admin_events = queue.Queue()
-    admin = socketio.Client(reconnection=False)
-    admin.on('admin_connected', lambda d: admin_events.put(d))
-    admin.connect(f'{base}:{ARGS.port}?type=admin&client_id=smoke-admin',
-                  transports=['websocket', 'polling'])
-    admin.emit('admin_connect', {'token': token, 'room': 'main'})
-    got = wait_for(admin_events, 'admin_connected')
-    if not got.get('success'):
-        fail(f'the console was refused: {got}')
-    ok('console connected')
+    admin = console(token)
 
     admin.emit('new_transcription', {'text': ARGS.say, 'is_final': True, 'language': 'en-US',
                                      'temp_id': 'smoke'})
@@ -157,6 +173,33 @@ def live():
     reader.disconnect()
 
 
+def scripture():
+    # Each way a passage is found needs its own file: the names of the books,
+    # and the words of the verses.
+    said = [('Our reading today is Ephesians 2:8', 'Ephesians 2:8', 'reference'),
+            ('In the beginning God created the heavens and the earth', 'Genesis 1:1', 'wording')]
+    admin = console(sign_in())
+    reader, _, ready = listener(ARGS.base)
+    for i, (text, _, _) in enumerate(said):
+        admin.emit('new_transcription', {'text': text, 'is_final': True, 'language': 'en-US',
+                                         'temp_id': f'smoke-scripture-{i}'})
+    found, deadline = {}, time.time() + 20
+    while time.time() < deadline and not all(display in found for _, display, _ in said):
+        time.sleep(1)
+        r = requests.get(f'{ARGS.base}:{ARGS.port}/api/scripture', timeout=10, verify=False,  # nosec B501
+                         params={'room': 'main'},
+                         headers={'Authorization': 'Bearer ' + ready['api_token']})
+        if r.status_code != 200:
+            fail(f'the list of passages: {r.status_code} {r.text[:200]}')
+        found = {p['display']: p['match'] for p in r.json()['passages']}
+    admin.disconnect()
+    reader.disconnect()
+    for text, display, how in said:
+        if found.get(display) != how:
+            fail(f'{text!r} should give {display} by {how}; found {found}')
+        ok(f'{display} found by {found[display]}')
+
+
 def history():
     reader, _, ready = listener(ARGS.base)
     r = requests.get(f'{ARGS.base}:{ARGS.port}/api/translations', timeout=10, verify=False,  # nosec B501
@@ -187,10 +230,13 @@ if __name__ == '__main__':
     s.add_argument('--password', required=True)
     s.add_argument('--say', default='Grace and peace to you')
     s.add_argument('--concurrency', help='eventlet or threading: what both servers must say they serve with')
+    s = sub.add_parser('scripture')
+    s.add_argument('--user', default='admin')
+    s.add_argument('--password', required=True)
     s = sub.add_parser('history')
     s.add_argument('--has', action='append', default=[])
     s.add_argument('--has-not', action='append', default=[])
     ARGS = p.parse_args()
     requests.packages.urllib3.disable_warnings()
-    {'live': live, 'history': history}[ARGS.what]()
+    {'live': live, 'scripture': scripture, 'history': history}[ARGS.what]()
     print('passed')

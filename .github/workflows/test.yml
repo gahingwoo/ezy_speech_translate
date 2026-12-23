@@ -142,6 +142,9 @@ jobs:
           /tmp/smoke/bin/python tests/smoke/check.py live --password "$PW" \
               --concurrency ${{ matrix.concurrency }}
 
+      - name: Scripture found in what is said
+        run: /tmp/smoke/bin/python tests/smoke/check.py scripture --password "$PW"
+
       # The pages in a real browser, once for each way of serving: they are
       # the same pages however EzySpeech is installed.
       - name: The pages, in a browser

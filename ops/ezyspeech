@@ -370,11 +370,24 @@ def stage_release(conf, source, version):
     return final
 
 
+def _not_code(source):
+    """What copying a folder of code leaves behind, for shutil.copytree. The
+    transcripts, logs and exports are the ones at its top: app/data and
+    app/static/data are part of EzySpeech (Scripture, the default glossary)."""
+    anywhere = shutil.ignore_patterns('.git', 'venv', '.venv', '__pycache__', 'node_modules', '.env')
+    at_top = shutil.ignore_patterns('data', 'logs', 'exports')
+    top = os.path.abspath(source)
+
+    def ignore(folder, names):
+        left = anywhere(folder, names)
+        return left | at_top(folder, names) if os.path.abspath(folder) == top else left
+    return ignore
+
+
 def _stage(conf, source, version, work):
     home = home_of(conf)
     if Path(source).is_dir():
-        shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns(
-            '.git', 'venv', '.venv', '__pycache__', 'node_modules', '.env', 'data', 'logs', 'exports'))
+        shutil.copytree(source, work, symlinks=True, ignore=_not_code(source))
     else:
         tmp = Path(tempfile.mkdtemp(dir=home / 'releases'))
         root = extract(source, tmp)
