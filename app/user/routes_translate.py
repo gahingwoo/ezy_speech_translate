@@ -104,7 +104,7 @@ def translate_text():
         logger.error(f"Translation error: {e}")
         return jsonify({
             'success': False,
-            'error': f'Translation service error: {str(e)}'
+            'error': 'Translation service error'
         }), 500
 
 @app.route('/api/translate/batch', methods=['POST'])
@@ -205,7 +205,7 @@ def translate_batch():
         logger.error(f"Batch translation error: {e}")
         return jsonify({
             'success': False,
-            'error': f'Batch translation failed: {str(e)}'
+            'error': 'Batch translation failed'
         }), 500
 
 @app.route('/api/translate/cache', methods=['POST'])

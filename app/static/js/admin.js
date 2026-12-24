@@ -1809,7 +1809,7 @@ async function updateSystemInfo() {
         // Language label
         const sysLanguage = document.getElementById('sys-language');
         if (sysLanguage) {
-            sysLanguage.innerHTML = `<span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text mono">${recognitionLanguage || 'en-US'}</span></span>`;
+            sysLanguage.innerHTML = `<span class="pf-v6-c-label__content"><span class="pf-v6-c-label__text mono">${escapeHtml(recognitionLanguage || 'en-US')}</span></span>`;
         }
     } catch (error) {
         console.error('Failed to fetch system info:', error);

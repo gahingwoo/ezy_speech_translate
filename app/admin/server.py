@@ -650,7 +650,7 @@ def _proxy_to_user(method: str, path: str, *, params=None, json_body=None, timeo
         try:
             return jsonify(resp.json()), resp.status_code
         except Exception:
-            return (resp.text, resp.status_code, {'Content-Type': resp.headers.get('Content-Type', 'text/plain')})
+            return (resp.text, resp.status_code, {'Content-Type': 'text/plain; charset=utf-8'})
     except Exception as exc:
         logger.error(f"Proxy error {method} {path}: {exc}")
         return jsonify({'success': False, 'error': str(exc)}), 502

@@ -1,0 +1,5 @@
+# Not secrets: made-up values in tests, and an example cut short in the docs.
+4a27f27b957b88feda49ee491eb91adecef229be:tests/unit/test_requests.py:generic-api-key:12
+2fca0937c6ab6ddf007a7439fc978fd4f87329c3:tests/unit/test_passwords.py:generic-api-key:37
+61b07f2d7a210c1f8c540835de1c9ebdcc4b1114:docs/README_DEVELOPER.md:generic-api-key:329
+16c1c1d9c4fa310eb7cc7127367ba8082ac7c67b:README.md:generic-api-key:402

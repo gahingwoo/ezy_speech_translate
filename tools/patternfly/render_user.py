@@ -980,7 +980,8 @@ def build():
   <meta data-i18n-meta="metaDescription" name="description"
         content="Real-time speech translation with TTS support for 20+ languages">
   <!-- Favicon will be set by OEM loader -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.4/socket.io.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.4/socket.io.min.js"
+          integrity="sha512-HTENHrkQ/P0NGDFd5nk6ibVtCkcM7jhr2c7GyvXp5O+4X6O5cQO9AhqFzM+MdeBivsX7Hoys2J7pp2wdgMpCvw==" crossorigin="anonymous"></script>
   <!-- PatternFly carries Red Hat Text, Display and Mono itself, so the fonts
        no longer come from Google. -->
   <link href="{{ static_url('patternfly/patternfly-user.css') }}" rel="stylesheet">
