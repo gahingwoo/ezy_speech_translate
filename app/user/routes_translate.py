@@ -70,6 +70,10 @@ def translate_text():
             'error': 'Text too long (max 5000 characters)'
         }), 413
 
+    if not may_translate(room_id, text):
+        return jsonify({'success': False, 'error': 'Not said in this room. Sign in to translate anything else.',
+                        'code': 'not_said'}), 403
+
     try:
         # Get translation service instance
         translation_service = get_translation_service()
@@ -171,6 +175,11 @@ def translate_batch():
                 })
                 continue
             
+            if not may_translate(room_id, sanitized):
+                results.append({'original': sanitized, 'translated': sanitized, 'success': False,
+                                'cached': False, 'error': 'Not said in this room'})
+                continue
+
             success, translated, from_cache = translation_service.translate(
                 sanitized, target_lang, glossary=glossary_terms
             )

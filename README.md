@@ -671,8 +671,11 @@ Open:
 ### Translation API request
 
 ```bash
+# TOKEN is what POST /api/login returns. Without it, only what was said in
+# the room is translated.
 curl -X POST http://localhost:1915/api/translate \
   -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"text":"Hello world","target_lang":"zh"}'
 ```
 

@@ -84,11 +84,13 @@ def admin_route():
     return jsonify({'message': 'Use admin_server.py for admin interface'}), 404
 
 @app.route('/api/login', methods=['POST'])
-@limiter.limit("5 per minute")
+@limiter.limit("5 per minute", key_func=get_login_key)
 @check_client_access
 def login():
     """Admin login with brute force protection"""
-    client_key = get_client_key()
+    client_key = get_login_key()
+    if is_client_blocked(client_key):
+        return jsonify({'success': False, 'error': 'Too many failed attempts. Try again later.'}), 403
 
     try:
         data = request.json or {}

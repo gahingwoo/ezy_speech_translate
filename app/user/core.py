@@ -50,7 +50,8 @@ from app.core import concurrency
 import secrets
 import hmac
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
+from html import unescape as _unescape
 import time
 import queue
 import threading
@@ -207,6 +208,7 @@ _DEMO_REFUSED = (
     ('PUT', re.compile(r'/api/glossary/\d+$')),
     ('DELETE', re.compile(r'/api/glossary/\d+$')),
     ('DELETE', re.compile(r'/api/transcripts/[^/]+/[^/]+$')),
+    ('POST', re.compile(r'/api/bible/source-translation$')),
 )
 
 
@@ -259,19 +261,19 @@ except Exception as e:
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 
+from app.core.client_ip import client_ip as _client_ip  # noqa: E402
+
+
 def get_real_ip():
-    """Get real client IP, respecting CF-Connecting-IP and X-Forwarded-For headers.
-    CF Tunnel sets CF-Connecting-IP to the actual visitor's IP.
-    """
-    # Cloudflare always sets this header with the true client IP
-    cf_ip = request.headers.get('CF-Connecting-IP')
-    if cf_ip:
-        return cf_ip.strip()
-    # Generic reverse proxy forwarded header (set by ProxyFix above)
-    forwarded_for = request.headers.get('X-Forwarded-For')
-    if forwarded_for:
-        return forwarded_for.split(',')[0].strip()
-    return request.remote_addr
+    """The visitor's address; a proxy's word for it only from a proxy."""
+    return _client_ip(request.environ)
+
+
+def get_login_key():
+    """What sign-in attempts are counted by: the address. The browser's own
+    id, which the other limits use, is a cookie, and leaving it out would
+    make every guess the first."""
+    return f"ip:{get_real_ip()}"
 
 
 def get_rate_limit_key():
@@ -563,6 +565,8 @@ _rooms_lock = state_lock
 
 def normalize_room_id(rid) -> str:
     """Validate and normalize a room_id. Falls back to DEFAULT_ROOM_ID."""
+    if _edition.DEMO:                # one room: a room's name is text of its own
+        return DEFAULT_ROOM_ID
     if not rid or not isinstance(rid, str):
         return DEFAULT_ROOM_ID
     rid = rid.strip()
@@ -606,6 +610,44 @@ def rooms_snapshot() -> list:
     lock (a room made meanwhile is simply not in it)."""
     with state_lock:
         return list(_rooms.items())
+
+
+# What the console has sent of lines still being said, per room: with the
+# room's lines, everything a listener's page may ask to have translated.
+_interims: dict = {}
+
+
+def note_interim(room_id: str, text: str) -> None:
+    with state_lock:
+        _interims.setdefault(room_id, deque(maxlen=50)).append(text)
+
+
+def _plain(text) -> str:
+    return ' '.join(_unescape(str(text or '')).split())
+
+
+def was_said(room_id: str, text: str) -> bool:
+    """Whether text is a line of the room, or part of one (a page sends a long
+    line in pieces)."""
+    wanted = _plain(text)
+    if not wanted:
+        return False
+    with state_lock:
+        state = _rooms.get(room_id) or {}
+        said = [item.get(k) for item in reversed(state.get('history', ()))
+                for k in ('corrected', 'original')]
+        said += list(_interims.get(room_id, ()))
+    return any(text in line or wanted in _plain(line) for line in said if line)
+
+
+def may_translate(room_id: str, text: str) -> bool:
+    """Translating costs the church's own key, so a listener may ask only for
+    what was said; a signed-in console, for anything. The demo's translations
+    are its script and nothing else, and cost nothing."""
+    if _edition.DEMO or not auth_enabled():
+        return True
+    token = request.headers.get('Authorization', '').replace('Bearer ', '')
+    return bool(token and validate_jwt_token(token)) or was_said(room_id, text)
 
 
 def history_snapshot(room_id: str) -> list:

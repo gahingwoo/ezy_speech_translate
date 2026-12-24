@@ -325,6 +325,7 @@ def handle_new_transcription(data):
             'is_interim': True,
             'room_id': room_id,
         }
+        note_interim(room_id, raw_text)
         # Broadcast to listeners in this room only
         socketio.emit('realtime_transcription', interim_data,
                       room=f'room:{room_id}', skip_sid=[request.sid])

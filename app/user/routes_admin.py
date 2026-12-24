@@ -190,6 +190,10 @@ def list_rooms():
     # Merge with in-memory rooms (ensures default 'main' always shows)
     by_id = {r['room_id']: dict(r) for r in db_rooms if r.get('is_active', True)}
     for rid, st in rooms_snapshot():
+        # Opening the page with any room in its address makes that room here.
+        # It is listed once a console has made it or said something in it.
+        if rid not in by_id and rid != DEFAULT_ROOM_ID and not st['history'] and not st.get('recording'):
+            continue
         entry = by_id.get(rid, {
             'room_id': rid,
             'display_name': st.get('display_name') or rid,

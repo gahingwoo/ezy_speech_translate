@@ -218,11 +218,12 @@ MAX_WS_CONNECTIONS = get_config("advanced", "security", "max_ws_connections", de
 # ──────────────────────────────────────────
 # Security Helper Functions
 # ──────────────────────────────────────────
+from app.core.client_ip import client_ip as _client_ip  # noqa: E402
+
+
 def get_client_ip():
-    """Get real client IP (handles proxies)"""
-    if request.headers.get('X-Forwarded-For'):
-        return request.headers.get('X-Forwarded-For').split(',')[0].strip()
-    return request.remote_addr
+    """The visitor's address; a proxy's word for it only from a proxy."""
+    return _client_ip(request.environ)
 
 # Shared helpers from app.auth
 from app.auth.passwords import verify as verify_password  # noqa: E402
