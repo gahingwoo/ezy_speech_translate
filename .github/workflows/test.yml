@@ -145,6 +145,9 @@ jobs:
       - name: Scripture found in what is said
         run: /tmp/smoke/bin/python tests/smoke/check.py scripture --password "$PW"
 
+      - name: What somebody not signed in can get at
+        run: /tmp/smoke/bin/python tests/smoke/check.py stranger
+
       # The pages in a real browser, once for each way of serving: they are
       # the same pages however EzySpeech is installed.
       - name: The pages, in a browser

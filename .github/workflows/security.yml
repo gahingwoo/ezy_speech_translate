@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  # Every Monday too: a dependency can turn out to have a hole in a week
+  # when nothing here changed.
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -37,3 +42,38 @@ jobs:
       # deliberate says so with "# nosec <id>" and a comment above saying why.
       - name: Static analysis
         run: bandit -r . -x ./venv,./.venv,./tools,./node_modules -ll
+
+  # Follows what a request sends through the code to where it is used. What
+  # it finds is listed under the repository's Security tab.
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
+
+  # A key or password committed by mistake, now or at any time before.
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        run: |
+          curl -fsSLo /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz" | sha256sum -c
+          mkdir /tmp/gitleaks && tar -xzf /tmp/gitleaks.tar.gz -C /tmp/gitleaks gitleaks
+          /tmp/gitleaks/gitleaks git --redact --verbose .

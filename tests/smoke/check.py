@@ -13,6 +13,11 @@
         the service's list of passages. Found on the machine itself, from the
         files EzySpeech comes with.
 
+    check.py stranger
+        what somebody not signed in is refused: the console's data and
+        settings, the secrets file, guessing passwords without end, having
+        text of their own translated, and naming a room everyone then sees.
+
     check.py history --has TEXT [--has-not TEXT]
         what the transcript holds, as a listener's page loads it.
 
@@ -200,6 +205,48 @@ def scripture():
         ok(f'{display} found by {found[display]}')
 
 
+def stranger():
+    base = f'{ARGS.base}:{ARGS.port}'
+
+    def ask(method, path, **kw):        # no cookies kept: a new browser each time
+        return requests.request(method, base + path, timeout=10, verify=False, **kw)  # nosec B501
+
+    for path in ('/api/config/raw', '/api/config/fields', '/api/history', '/api/transcripts',
+                 '/api/analytics', '/api/glossary', '/api/translations', '/api/scripture'):
+        code = ask('GET', path).status_code
+        if code != 401:
+            fail(f'{path} gave a stranger {code}, not 401')
+    ok('the settings, lines and transcripts are refused')
+    for path in ('/config/secrets.key', '/static/%2e%2e/%2e%2e/config/secrets.key',
+                 '/static/..%2f..%2fconfig/config.yaml'):
+        code = ask('GET', path).status_code
+        if code not in (400, 403, 404):
+            fail(f'{path} gave {code}')
+    ok('files outside the pages are refused')
+
+    text = 'Text of a stranger, never said here'
+    r = ask('POST', '/api/translate', json={'text': text, 'target_lang': 'zh', 'room': 'main'})
+    if r.status_code != 403:
+        fail(f'a stranger had text of their own translated: {r.status_code} {r.text[:200]}')
+    ok('text of their own is not translated')
+
+    sio = socketio.Client(reconnection=False)
+    sio.connect(f'{base}?type=user&client_id=smoke-stranger&room=A_Strangers_Slogan',
+                transports=['websocket', 'polling'])
+    time.sleep(1)
+    rooms = [room['room_id'] for room in ask('GET', '/api/rooms').json()['rooms']]
+    sio.disconnect()
+    if 'A_Strangers_Slogan' in rooms:
+        fail(f'a room named by a stranger is listed: {rooms}')
+    ok('a room of their naming is not listed')
+
+    codes = [ask('POST', '/api/login', json={'username': 'admin', 'password_hash': '0' * 64}).status_code
+             for _ in range(12)]
+    if codes[-1] not in (403, 429):
+        fail(f'guessing passwords goes on without end: {codes}')
+    ok('guessing passwords is stopped')
+
+
 def history():
     reader, _, ready = listener(ARGS.base)
     r = requests.get(f'{ARGS.base}:{ARGS.port}/api/translations', timeout=10, verify=False,  # nosec B501
@@ -233,10 +280,11 @@ if __name__ == '__main__':
     s = sub.add_parser('scripture')
     s.add_argument('--user', default='admin')
     s.add_argument('--password', required=True)
+    sub.add_parser('stranger')
     s = sub.add_parser('history')
     s.add_argument('--has', action='append', default=[])
     s.add_argument('--has-not', action='append', default=[])
     ARGS = p.parse_args()
     requests.packages.urllib3.disable_warnings()
-    {'live': live, 'scripture': scripture, 'history': history}[ARGS.what]()
+    {'live': live, 'scripture': scripture, 'stranger': stranger, 'history': history}[ARGS.what]()
     print('passed')
